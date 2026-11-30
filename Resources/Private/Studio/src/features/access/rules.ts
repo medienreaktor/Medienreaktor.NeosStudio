@@ -31,6 +31,33 @@ export function unrestrictedConstraints(): AccessRoleConstraints {
   }
 }
 
+/** A link of a node's ancestry, as documentIdPath reads it. */
+export interface AncestryLink {
+  nodeAggregateId: string
+  /** Undefined for a node whose type was never observed. */
+  nodeType?: string
+}
+
+/**
+ * The chain page-tree rules are evaluated against: the documents of a node's
+ * ancestry (node first, root last), nothing else. Content is part of its page
+ * and follows it - for a content element the chain starts at the page it
+ * sits on, so a rule for exactly one page covers the texts, images and
+ * downloads on that page, not merely its properties. Mirrors
+ * AccessControlService::nodeContext() on the server.
+ *
+ * A link whose type is unknown stays in the chain, as every link did before
+ * content was told apart from pages.
+ */
+export function documentIdPath(
+  ancestry: readonly AncestryLink[],
+  isDocument: (nodeType: string) => boolean,
+): string[] {
+  return ancestry
+    .filter((link) => link.nodeType === undefined || isDocument(link.nodeType))
+    .map((link) => link.nodeAggregateId)
+}
+
 // --- Evaluation ------------------------------------------------------------
 // Mirrors Domain/Model/AccessRoleConstraints.php. Keep the two in step.
 

@@ -9,7 +9,7 @@ import type {
   NodeVariantListing,
   ViewData,
 } from '../schema'
-import { nodeAddressKey } from '../schema'
+import { nodeAddressKey, nodeAddressOf } from '../schema'
 import type { operations } from '../schema/openapi'
 import { createBatchLoader } from '@/lib/batchLoader'
 import { fetchNodeTypes, matchesNodeTypeFilter, nodeTypeMap } from './nodeTypes'
@@ -533,45 +533,62 @@ export function useAnchoredContent(
 }
 
 /**
- * Parent aggregate id per child node, observed while reading children - keyed
- * by the child's full address (content repository, workspace, dimension space
- * point, aggregate id). In Neos 9 the hierarchy is a property of the
- * subgraph: a node moved in a workspace, or moved in one dimension only, has
- * a different parent there than in live or in its other variants, so one map
- * across subgraphs would answer with whichever was read last. Structural
- * moves refresh the children list that fills it, which overwrites the entry.
+ * Parent aggregate id and node type per child node, observed while reading
+ * children - keyed by the child's full address (content repository,
+ * workspace, dimension space point, aggregate id). In Neos 9 the hierarchy is
+ * a property of the subgraph: a node moved in a workspace, or moved in one
+ * dimension only, has a different parent there than in live or in its other
+ * variants, so one map across subgraphs would answer with whichever was read
+ * last. Structural moves refresh the children list that fills it, which
+ * overwrites the entry.
  *
  * Kept outside the query cache on purpose: this is a fact about the content
  * graph, not a cached response, and consumers need it synchronously during
  * render (row decoration walks a node's ancestry).
  */
 const observedNodeParents = new Map<string, string>()
+const observedNodeTypes = new Map<string, string>()
+
+/** One link of an observed ancestry (see observedAncestry). */
+export interface ObservedAncestor {
+  nodeAggregateId: string
+  /** Missing for a node never read as a child - the site node, typically. */
+  nodeType?: string
+}
 
 /**
  * The ancestry of a node in its subgraph as far as it has been observed, node
- * first and root last - the shape ancestor-relative rules are evaluated
- * against. Takes the node's address (a Node is one): the same aggregate can
- * sit below different parents in other workspaces or dimensions.
+ * first and root last, each with its node type - what the page-tree rules
+ * are evaluated against once reduced to its documents (documentIdPath in
+ * features/access/rules.ts). Takes the node itself: its own type is known
+ * even when it was never read as a child, and the same aggregate can sit
+ * below different parents in other workspaces or dimensions.
  *
  * "As far as observed" is the honest contract: a node reached without ever
  * reading its parent's children yields just itself. Callers that need the
  * full chain for a decision must either have walked the tree down to the node
  * (which the trees do) or ask the server, which always knows.
  */
-export function observedIdPath(address: NodeAddress): string[] {
-  const parentOf = (nodeAggregateId: string) =>
-    observedNodeParents.get(nodeAddressKey({ ...address, nodeAggregateId }))
-  const path = [address.nodeAggregateId]
-  const seen = new Set(path)
-  let current = parentOf(address.nodeAggregateId)
+export function observedAncestry(node: Node): ObservedAncestor[] {
+  const address = nodeAddressOf(node)
+  const keyOf = (nodeAggregateId: string) =>
+    nodeAddressKey({ ...address, nodeAggregateId })
+  const chain: ObservedAncestor[] = [
+    { nodeAggregateId: node.nodeAggregateId, nodeType: node.nodeType },
+  ]
+  const seen = new Set([node.nodeAggregateId])
+  let current = observedNodeParents.get(keyOf(node.nodeAggregateId))
   // Not paranoia about cycles in the content graph but about a stale map
   // during a move: two entries can briefly point at each other.
   while (current !== undefined && !seen.has(current)) {
-    path.push(current)
+    chain.push({
+      nodeAggregateId: current,
+      nodeType: observedNodeTypes.get(keyOf(current)),
+    })
     seen.add(current)
-    current = parentOf(current)
+    current = observedNodeParents.get(keyOf(current))
   }
-  return path
+  return chain
 }
 
 /**
@@ -632,10 +649,12 @@ export async function fetchChildren(
     // Seeded under the filter this list was read with, so a later
     // fetchNode(child, nodeTypes) with a matching filter resolves from cache.
     queryClient.setQueryData(neosKeys.nodes.get(node, nodeTypes, removed), node)
-    observedNodeParents.set(
-      nodeAddressKey({ ...address, nodeAggregateId: node.nodeAggregateId }),
-      address.nodeAggregateId,
-    )
+    const key = nodeAddressKey({
+      ...address,
+      nodeAggregateId: node.nodeAggregateId,
+    })
+    observedNodeParents.set(key, address.nodeAggregateId)
+    observedNodeTypes.set(key, node.nodeType)
   }
   return nodes
 }

@@ -1,11 +1,22 @@
 import { useLayoutEffect } from 'react'
 import { hashKey } from '@tanstack/react-query'
 
-import { observedIdPath, useNodeAncestors } from '@/api/neos/endpoints/nodes'
+import {
+  isOfType,
+  nodeTypeMap,
+  useNodeTypes,
+} from '@/api/neos/endpoints/nodeTypes'
+import {
+  DOCUMENT_NODE_TYPE,
+  observedAncestry,
+  useNodeAncestors,
+} from '@/api/neos/endpoints/nodes'
+import { neosKeys } from '@/api/neos/keys'
 import {
   nodeAddressOf,
   parseDimensionSpacePoint,
   type Node,
+  type NodeTypeListing,
   type Workspace,
 } from '@/api/neos/schema'
 import { useMyAccess } from '@/api/studio/endpoints/accessRoles'
@@ -13,7 +24,7 @@ import { studioKeys } from '@/api/studio/keys'
 import type { AccessCapability, EffectiveAccess } from '@/api/studio/schema'
 import { queryClient } from '@/app/queryClient'
 import { nodeDecoratorRegistry } from '@/features/tree/decorators'
-import { nodeAccessState, permits } from './rules'
+import { documentIdPath, nodeAccessState, permits } from './rules'
 
 /**
  * The acting user's effective access, for render-time hooks and for the
@@ -109,9 +120,34 @@ export function documentAccessState(
 ): 'allowed' | 'restricted' | 'hidden' {
   return nodeAccessState(
     knownAccess(),
-    observedIdPath(nodeAddressOf(node)),
+    observedDocumentIdPath(node),
     siteNodeName,
   )
+}
+
+/**
+ * The documents of a node's observed ancestry - the chain the page-tree
+ * rules are evaluated against (see documentIdPath). Told apart with the node
+ * types already in the cache, because the synchronous consumers cannot wait
+ * for a request; until the listing is there every node counts as a document,
+ * which keeps the full ancestry in the chain.
+ */
+function observedDocumentIdPath(node: Node): string[] {
+  return documentIdPath(
+    observedAncestry(node),
+    knownDocumentTypes(node.contentRepositoryId),
+  )
+}
+
+function knownDocumentTypes(
+  contentRepositoryId: string,
+): (nodeType: string) => boolean {
+  const listing = queryClient.getQueryData<NodeTypeListing>(
+    neosKeys.nodeTypes.listing(contentRepositoryId, ''),
+  )
+  if (listing === undefined) return () => true
+  const types = nodeTypeMap(listing.data)
+  return (nodeType) => isOfType(types, nodeType, DOCUMENT_NODE_TYPE)
 }
 
 /**
@@ -144,18 +180,18 @@ export function useNodeEditable(
     isPending,
     isError,
   } = useNodeAncestors(restricted && node !== null ? nodeAddressOf(node) : null)
+  const { data: nodeTypes } = useNodeTypes()
 
   if (node === null) return true
   if (access === undefined) return false
   if (!restricted) return true
-  if (isPending || isError) return false
+  if (isPending || isError || nodeTypes === undefined) return false
 
   return permits(access, {
     siteNodeName: activeSiteNodeName,
-    idPath: [
-      node.nodeAggregateId,
-      ...(ancestors ?? []).map((ancestor) => ancestor.nodeAggregateId),
-    ],
+    idPath: documentIdPath([node, ...(ancestors ?? [])], (nodeType) =>
+      isOfType(nodeTypes, nodeType, DOCUMENT_NODE_TYPE),
+    ),
     dimensionCoordinates: parseDimensionSpacePoint(node.dimensionSpacePoint),
     workspaceName: node.workspaceName,
     workspaceClassification: classificationOf(node.workspaceName),
@@ -174,7 +210,7 @@ export function nodePermits(node: Node, capability: AccessCapability): boolean {
   if (access === undefined) return false
   return permits(access, {
     siteNodeName: activeSiteNodeName,
-    idPath: observedIdPath(nodeAddressOf(node)),
+    idPath: observedDocumentIdPath(node),
     dimensionCoordinates: parseDimensionSpacePoint(node.dimensionSpacePoint),
     workspaceName: node.workspaceName,
     workspaceClassification: classificationOf(node.workspaceName),

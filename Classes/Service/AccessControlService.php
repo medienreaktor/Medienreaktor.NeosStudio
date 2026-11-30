@@ -10,13 +10,18 @@ use Medienreaktor\NeosStudio\Domain\Model\EffectiveAccess;
 use Medienreaktor\NeosStudio\Domain\Repository\AccessRoleRepository;
 use Neos\ContentRepository\Core\Projection\ContentGraph\ContentSubgraphInterface;
 use Neos\ContentRepository\Core\Projection\ContentGraph\Filter\FindAncestorNodesFilter;
+use Neos\ContentRepository\Core\NodeType\NodeTypeManager;
+use Neos\ContentRepository\Core\NodeType\NodeTypeName;
 use Neos\ContentRepository\Core\Projection\ContentGraph\Node;
+use Neos\ContentRepository\Core\SharedModel\ContentRepository\ContentRepositoryId;
 use Neos\ContentRepository\Core\SharedModel\Node\NodeAggregateClassification;
 use Neos\ContentRepository\Core\SharedModel\Node\NodeAggregateId;
+use Neos\ContentRepositoryRegistry\ContentRepositoryRegistry;
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Security\Context as SecurityContext;
 use Neos\Flow\Security\Policy\Role;
 use Neos\Neos\Domain\Model\UserId;
+use Neos\Neos\Domain\Service\NodeTypeNameFactory;
 use Neos\Neos\Domain\Service\UserService;
 
 /**
@@ -53,6 +58,9 @@ class AccessControlService
 
     #[Flow\Inject]
     protected SecurityContext $securityContext;
+
+    #[Flow\Inject]
+    protected ContentRepositoryRegistry $contentRepositoryRegistry;
 
     /**
      * bypassRoles (list of Flow roles), restrictUnassignedUsers and
@@ -149,9 +157,15 @@ class AccessControlService
     }
 
     /**
-     * Where a node sits: its ancestor chain (node first, root last) and the
-     * site it belongs to - the two things page-tree and site rules are
+     * Where a node sits: the documents it belongs to (nearest first, the site
+     * node last) and the site - the two things page-tree and site rules are
      * evaluated against.
+     *
+     * Page-tree rules speak about documents, and content is part of its page:
+     * a document's chain starts with itself, a content node's with the page
+     * it sits on, and content collections between the two are left out. That
+     * is what lets a rule for exactly one page - "this page only" - cover the
+     * texts, images and downloads on it and not merely its own properties.
      *
      * A node the subgraph does not have yields just its own id and no site:
      * the content repository fails the operation on its own terms anyway. A
@@ -171,12 +185,13 @@ class AccessControlService
         }
 
         [$idPath, $siteNodeName] = $this->resolveNodeContext($subgraph, $nodeAggregateId, $node);
+        $this->nodeContextCache[$cacheKey] = [$idPath, $siteNodeName];
 
         // One walk answers for the whole chain, not just its head: the context
-        // of each ancestor is a suffix of this one, with the same site. Filling
-        // those in costs nothing and pays off in exactly the listings that hurt
-        // - a flat descendants listing contains a node's ancestors as rows of
-        // its own, and each of them is now free.
+        // of each document in it is a suffix of this one, with the same site.
+        // Filling those in costs nothing and pays off in exactly the listings
+        // that hurt - a flat descendants listing contains a node's ancestors as
+        // rows of its own, and each of them is now free.
         $prefix = $subgraph->getWorkspaceName()->value . '|' . $subgraph->getDimensionSpacePoint()->hash . '|';
         foreach (array_values($idPath) as $index => $ancestorId) {
             $this->nodeContextCache[$prefix . $ancestorId] ??= [array_slice($idPath, $index), $siteNodeName];
@@ -190,15 +205,19 @@ class AccessControlService
      */
     private function resolveNodeContext(ContentSubgraphInterface $subgraph, NodeAggregateId $nodeAggregateId, ?Node $node): array
     {
-        $idPath = [$nodeAggregateId->value];
+        $isDocument = $this->documentPredicate($subgraph->getContentRepositoryId());
+        // Needed to tell content from documents, and to name the site when
+        // the node IS the site node. Callers listing nodes already hold them -
+        // that halves the queries this costs, from two per node to one.
+        $node ??= $subgraph->findNodeById($nodeAggregateId);
+        // A content node's chain starts at its page (see nodeContext()); a node
+        // the subgraph lacks keeps its own id and is refused by the handler.
+        $idPath = $node === null || $isDocument($node->nodeTypeName) ? [$nodeAggregateId->value] : [];
         $siteNodeName = '';
         // Ordered closest-ancestor-first, so appending keeps the "index is
         // distance from the node" property allowsNodePath() relies on.
         $ancestors = $subgraph->findAncestorNodes($nodeAggregateId, FindAncestorNodesFilter::create());
-        // Only needed to name the site when the node IS the site node.
-        // Callers listing nodes already hold them - that halves the
-        // queries this costs, from two per node to one.
-        $previous = $node ?? $subgraph->findNodeById($nodeAggregateId);
+        $previous = $node;
         foreach ($ancestors as $ancestor) {
             /** @var Node $ancestor */
             if ($ancestor->classification === NodeAggregateClassification::CLASSIFICATION_ROOT) {
@@ -207,11 +226,36 @@ class AccessControlService
                 $siteNodeName = $previous->name->value ?? '';
                 break;
             }
-            $idPath[] = $ancestor->aggregateId->value;
+            if ($isDocument($ancestor->nodeTypeName)) {
+                $idPath[] = $ancestor->aggregateId->value;
+            }
             $previous = $ancestor;
         }
 
         return [$idPath, $siteNodeName];
+    }
+
+    /**
+     * Whether a node type is a document. A type the content repository no
+     * longer knows counts as one: its node then has to be covered by a rule
+     * of its own, which is the stricter of the two readings.
+     *
+     * @return \Closure(NodeTypeName): bool
+     */
+    private function documentPredicate(ContentRepositoryId $contentRepositoryId): \Closure
+    {
+        $nodeTypeManager = $this->nodeTypeManager($contentRepositoryId);
+
+        return static fn (NodeTypeName $nodeTypeName): bool => $nodeTypeManager->getNodeType($nodeTypeName)?->isOfType(NodeTypeNameFactory::forDocument()) ?? true;
+    }
+
+    /**
+     * The node types of a content repository. A method of its own so a unit
+     * test can hand in a manager built from an array instead of a registry.
+     */
+    protected function nodeTypeManager(ContentRepositoryId $contentRepositoryId): NodeTypeManager
+    {
+        return $this->contentRepositoryRegistry->get($contentRepositoryId)->getNodeTypeManager();
     }
 
     /**

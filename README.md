@@ -65,7 +65,7 @@ Content work, organized like code: every task is a branch. A task is a workspace
 What Sandstorm.NeosAcl offered on earlier Neos versions, rebuilt for Neos 9. Access roles limit what editors can reach. Administrators create them in Studio and assign them to users, without editing `Policy.yaml` or deploying anything.
 
 - **What a role covers**: sites, parts of the document tree, dimensions and workspaces (including live, so "may edit drafts but not publish" is one setting), plus whether the editor may edit, create, delete and move.
-- **Document rules**: pick pages in the tree and allow or deny them, with or without their sub-pages. The rule closest to a page decides.
+- **Document rules**: pick pages in the tree and allow or deny them, with or without their sub-pages. The rule closest to a page decides. Content follows its page: a rule covers the texts, images and downloads on the pages it names, whether or not it includes their sub-pages.
 - **Defaults**: a new role restricts nothing. Users without a role are not restricted. Administrators are never restricted.
 - **Several roles**: a user may do what any one of their roles allows. Every operation has to be allowed by a single role; roles are not combined.
 - **In the UI**: pages outside the roles open read-only, with a note on who can extend the role. Actions that aren't allowed are disabled. The document tree shows only the granted branches, plus their ancestors (dimmed) as the way there. If a role change removes the workspace someone is working in, Studio moves them to one they may use.

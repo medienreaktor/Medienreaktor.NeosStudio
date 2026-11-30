@@ -144,7 +144,7 @@ final readonly class AccessRoleConstraints implements \JsonSerializable
      * are skipped - creating a workspace has no node, a page-tree rule has
      * nothing to say about it.
      *
-     * @param array<int, string> $idPath node aggregate id first, ancestors outwards; [] = no node
+     * @param array<int, string> $idPath the node's documents, nearest first (see AccessControlService::nodeContext()); [] = no node
      * @param array<string, string> $dimensionCoordinates [] = no dimension
      */
     public function permits(
@@ -252,20 +252,22 @@ final readonly class AccessRoleConstraints implements \JsonSerializable
     }
 
     /**
-     * Evaluate the page-tree rules against a node, given its ancestor chain.
+     * Evaluate the page-tree rules against a node, given its document chain.
      *
-     * $idPath runs from the node itself outwards to the root, so the index of
-     * an id IS its distance from the node - and the first rule that matches
-     * while walking outwards is the nearest one, which wins. That single
-     * property gives the combination everyone expects: allow a branch, deny a
-     * page inside it, allow a page below that again.
+     * $idPath runs from the node's own page outwards to the site, documents
+     * only (a content node starts at the page it sits on, see
+     * AccessControlService::nodeContext()), so the index of an id IS its
+     * distance in pages - and the first rule that matches while walking
+     * outwards is the nearest one, which wins. That single property gives the
+     * combination everyone expects: allow a branch, deny a page inside it,
+     * allow a page below that again.
      *
      * With no rule matching anywhere along the chain the answer depends on
      * whether the role uses allow rules at all: with allow rules present they
      * form a whitelist (everything not covered is denied), without them the
      * rules are a pure blacklist and the rest of the tree stays open.
      *
-     * @param array<int, string> $idPath node aggregate id, then its ancestors' ids, root last
+     * @param array<int, string> $idPath the nearest document's id, then its ancestors' ids, site last
      */
     public function allowsNodePath(array $idPath): bool
     {

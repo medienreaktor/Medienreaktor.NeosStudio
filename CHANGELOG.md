@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Access roles: a page-tree rule without sub-pages ("This page only")
+  covers the content on that page. Content elements were measured by
+  their own place in the graph, below the page's content collection, so
+  such a rule allowed the page's properties but refused every text, image
+  and download on it; editors meant to swap documents on exactly one page
+  could not touch them. Rules are now evaluated against documents alone,
+  in the Content Repository and in the UI alike - content is part of its
+  page and follows it.
+
 ## [2.10.0] - 2026-11-27
 
 ### Added

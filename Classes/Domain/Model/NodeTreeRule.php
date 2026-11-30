@@ -35,7 +35,7 @@ final readonly class NodeTreeRule implements \JsonSerializable
         public string $nodeAggregateId,
         public string $label,
         public string $path,
-        /** false narrows the rule to exactly this one document. */
+        /** false narrows the rule to exactly this one document - its content included, its sub-pages not. */
         public bool $includeDescendants,
     ) {
     }
