@@ -1,16 +1,19 @@
 .DS_Store
-node_modules/
-.claude/
-Documentation/Github.png
+/.idea
+/.vscode
 /vendor/
 # neos/composer-plugin installs neos-package dependencies here rather than into
 # vendor/, so a standalone `composer install` creates this alongside vendor/.
 /Packages/
-# Packages of type neos-build land here rather than in vendor/, for the same
-# reason.
+# Packages of type neos-build — kleisli/flow-phpstan, for one — land here rather
+# than in vendor/, for the same reason.
 /Build/
 /composer.lock
 /.phpunit.cache/
 /.phpunit.result.cache
+
+node_modules/
+.claude/
+Documentation/Github.png
 # Local E2E smoke tests that run against the ddev site with API client secrets.
 /Tests/Smoke/
