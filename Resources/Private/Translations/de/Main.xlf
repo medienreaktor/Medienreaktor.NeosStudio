@@ -1554,6 +1554,14 @@
         <source>Hidden because a page or element above it is hidden.</source>
         <target xml:lang="de">Verborgen, weil eine übergeordnete Seite oder ein übergeordnetes Element verborgen ist.</target>
       </trans-unit>
+      <trans-unit id="inspector.hintMark.errors" xml:space="preserve">
+        <source>Errors: {0}</source>
+        <target xml:lang="de">Fehler: {0}</target>
+      </trans-unit>
+      <trans-unit id="inspector.hintMark.warnings" xml:space="preserve">
+        <source>Warnings: {0}</source>
+        <target xml:lang="de">Warnungen: {0}</target>
+      </trans-unit>
       <trans-unit id="inspector.no" xml:space="preserve">
         <source>No</source>
         <target xml:lang="de">Nein</target>

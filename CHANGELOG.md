@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Property hints mark where they are: an inspector tab with a warning or
+  an error under one of its fields carries the icon the trees put on a
+  node with findings, red once one is an error, orange otherwise, the
+  counts in its tooltip; so does the header of the group the field is
+  in, open or collapsed. A finding on another tab or in a closed group is no longer out of
+  sight. Info hints mark nothing, and the validation count stays beside
+  the mark: it blocks saving, a hint does not.
+
 ## [2.10.1] - 2026-11-30
 
 ### Fixed

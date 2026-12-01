@@ -1418,6 +1418,14 @@
         <source>Hidden because a page or element above it is hidden.</source>
         <target xml:lang="fr">Masqué parce qu'une page ou un élément parent est masqué.</target>
       </trans-unit>
+      <trans-unit id="inspector.hintMark.errors" xml:space="preserve">
+        <source>Errors: {0}</source>
+        <target xml:lang="fr">Erreurs : {0}</target>
+      </trans-unit>
+      <trans-unit id="inspector.hintMark.warnings" xml:space="preserve">
+        <source>Warnings: {0}</source>
+        <target xml:lang="fr">Avertissements : {0}</target>
+      </trans-unit>
       <trans-unit id="inspector.no" xml:space="preserve">
         <source>No</source>
         <target xml:lang="fr">Non</target>

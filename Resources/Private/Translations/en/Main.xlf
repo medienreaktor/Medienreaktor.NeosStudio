@@ -1168,6 +1168,12 @@
       <trans-unit id="inspector.hiddenByAncestor" xml:space="preserve">
         <source>Hidden because a page or element above it is hidden.</source>
       </trans-unit>
+      <trans-unit id="inspector.hintMark.errors" xml:space="preserve">
+        <source>Errors: {0}</source>
+      </trans-unit>
+      <trans-unit id="inspector.hintMark.warnings" xml:space="preserve">
+        <source>Warnings: {0}</source>
+      </trans-unit>
       <trans-unit id="inspector.no" xml:space="preserve">
         <source>No</source>
       </trans-unit>

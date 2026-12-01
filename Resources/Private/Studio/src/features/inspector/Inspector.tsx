@@ -52,7 +52,7 @@ import {
 } from './editors/referenceValue'
 import { buildInspectorSchema, type InspectorGroup } from './inspectorSchema'
 import { PropertyActions } from './actions/registry'
-import { PropertyHints } from './hints/registry'
+import { PropertyHintMark, PropertyHints } from './hints/registry'
 import { PropertyEditor } from './PropertyEditor'
 import { validateValue } from './validators'
 import { InspectorViewRenderer } from './views/InspectorViewRenderer'
@@ -460,13 +460,27 @@ export function InspectorPanel({
                         // square so a tab showing an error badge can grow.
                         className="h-8.5 min-w-8.5 flex-none px-2"
                       >
-                        {tab.icon && <Icon name={tab.icon} />}
+                        {/* The hint mark sits on the tab's icon, where the
+                            trees put theirs on a node's; on the label of a
+                            tab without one. */}
+                        <span className="relative inline-flex">
+                          {tab.icon ? (
+                            <Icon name={tab.icon} />
+                          ) : (
+                            <span>{tab.label}</span>
+                          )}
+                          <PropertyHintMark
+                            node={node}
+                            propertyNames={propertyNamesOf(tab.groups)}
+                            className="-top-1 -right-1.5"
+                          />
+                        </span>
                         {/* Hidden, never dropped: the title attribute is not
                             an accessible name every screen reader announces,
                             so the label stays in the tree either way. */}
-                        <span className={cn(!labelled && 'sr-only')}>
-                          {tab.label}
-                        </span>
+                        {!labelled && (
+                          <span className="sr-only">{tab.label}</span>
+                        )}
                         {errorCount > 0 && (
                           <span
                             className="inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-destructive px-1 type-count text-destructive-foreground"
@@ -606,6 +620,15 @@ function ElementLockNotice({ node }: { node: Node }) {
   )
 }
 
+/** The properties of some inspector groups, for their hint mark. */
+function propertyNamesOf(groups: readonly InspectorGroup[]): string[] {
+  return groups.flatMap((group) =>
+    group.items.flatMap((item) =>
+      item.kind === 'property' ? [item.property.name] : [],
+    ),
+  )
+}
+
 function PropertyGroup({
   group,
   node,
@@ -643,6 +666,11 @@ function PropertyGroup({
         <>
           {group.icon && <Icon name={group.icon} />}
           {group.label}
+          <PropertyHintMark
+            node={node}
+            propertyNames={propertyNamesOf([group])}
+            inline
+          />
         </>
       }
       bodyClassName="space-y-3.5"

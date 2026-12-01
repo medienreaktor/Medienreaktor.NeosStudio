@@ -1402,6 +1402,14 @@
         <source>Hidden because a page or element above it is hidden.</source>
         <target xml:lang="fi">Piilotettu, koska yläpuolella oleva sivu tai elementti on piilotettu.</target>
       </trans-unit>
+      <trans-unit id="inspector.hintMark.errors" xml:space="preserve">
+        <source>Errors: {0}</source>
+        <target xml:lang="fi">Virheet: {0}</target>
+      </trans-unit>
+      <trans-unit id="inspector.hintMark.warnings" xml:space="preserve">
+        <source>Warnings: {0}</source>
+        <target xml:lang="fi">Varoitukset: {0}</target>
+      </trans-unit>
       <trans-unit id="inspector.no" xml:space="preserve">
         <source>No</source>
         <target xml:lang="fi">Ei</target>

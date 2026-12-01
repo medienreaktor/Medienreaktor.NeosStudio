@@ -1386,6 +1386,14 @@
         <source>Hidden because a page or element above it is hidden.</source>
         <target xml:lang="zh-CN">已隐藏，因为其上级页面或元素已隐藏。</target>
       </trans-unit>
+      <trans-unit id="inspector.hintMark.errors" xml:space="preserve">
+        <source>Errors: {0}</source>
+        <target xml:lang="zh-CN">错误：{0}</target>
+      </trans-unit>
+      <trans-unit id="inspector.hintMark.warnings" xml:space="preserve">
+        <source>Warnings: {0}</source>
+        <target xml:lang="zh-CN">警告：{0}</target>
+      </trans-unit>
       <trans-unit id="inspector.no" xml:space="preserve">
         <source>No</source>
         <target xml:lang="zh-CN">否</target>

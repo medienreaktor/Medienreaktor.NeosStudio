@@ -1386,6 +1386,14 @@
         <source>Hidden because a page or element above it is hidden.</source>
         <target xml:lang="km">ត្រូវបានលាក់ ដោយសារទំព័រ ឬធាតុនៅខាងលើវាត្រូវបានលាក់។</target>
       </trans-unit>
+      <trans-unit id="inspector.hintMark.errors" xml:space="preserve">
+        <source>Errors: {0}</source>
+        <target xml:lang="km">កំហុស៖ {0}</target>
+      </trans-unit>
+      <trans-unit id="inspector.hintMark.warnings" xml:space="preserve">
+        <source>Warnings: {0}</source>
+        <target xml:lang="km">ការព្រមាន៖ {0}</target>
+      </trans-unit>
       <trans-unit id="inspector.no" xml:space="preserve">
         <source>No</source>
         <target xml:lang="km">ទេ</target>

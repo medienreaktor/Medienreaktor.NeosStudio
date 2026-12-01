@@ -1402,6 +1402,14 @@
         <source>Hidden because a page or element above it is hidden.</source>
         <target xml:lang="nl">Verborgen omdat een bovenliggende pagina of een bovenliggend element verborgen is.</target>
       </trans-unit>
+      <trans-unit id="inspector.hintMark.errors" xml:space="preserve">
+        <source>Errors: {0}</source>
+        <target xml:lang="nl">Fouten: {0}</target>
+      </trans-unit>
+      <trans-unit id="inspector.hintMark.warnings" xml:space="preserve">
+        <source>Warnings: {0}</source>
+        <target xml:lang="nl">Waarschuwingen: {0}</target>
+      </trans-unit>
       <trans-unit id="inspector.no" xml:space="preserve">
         <source>No</source>
         <target xml:lang="nl">Nee</target>
