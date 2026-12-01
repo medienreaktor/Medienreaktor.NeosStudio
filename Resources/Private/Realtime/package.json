@@ -13,6 +13,6 @@
     "node": ">=22"
   },
   "dependencies": {
-    "@hocuspocus/server": "^4.8.0"
+    "@hocuspocus/server": "^4.9.0"
   }
 }
