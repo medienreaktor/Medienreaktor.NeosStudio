@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Shared preview links no longer fail with a type error when the page
   renders to a stream rather than a response; Flow 9 views may return
   either.
+- Reassigning a task whose creator is unknown no longer fails with a type
+  error.
 
 ## [2.11.1] - 2026-12-02
 

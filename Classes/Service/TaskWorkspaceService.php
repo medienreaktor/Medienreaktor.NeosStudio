@@ -143,7 +143,7 @@ final class TaskWorkspaceService
         // hold it for another reason (creator = MANAGER stays untouched).
         if (
             $task->assigneeUserId !== null
-            && !$task->assigneeUserId->equals($task->createdByUserId)
+            && ($task->createdByUserId === null || !$task->assigneeUserId->equals($task->createdByUserId))
             && $this->hasUserRoleAssignment($contentRepositoryId, $workspaceName, $task->assigneeUserId)
         ) {
             $this->workspaceService->unassignWorkspaceRole(
@@ -155,7 +155,7 @@ final class TaskWorkspaceService
 
         if (
             $assigneeUserId !== null
-            && !$assigneeUserId->equals($task->createdByUserId)
+            && ($task->createdByUserId === null || !$assigneeUserId->equals($task->createdByUserId))
             && !$this->hasUserRoleAssignment($contentRepositoryId, $workspaceName, $assigneeUserId)
         ) {
             $this->workspaceService->assignWorkspaceRole(
