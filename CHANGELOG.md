@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.11.1] - 2026-12-02
+
 ### Fixed
 
 - Forms work in the preview: a form on the previewed page (Neos.Fusion.Form,
@@ -1715,7 +1717,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in `Resources/Private/StudioApi`. A plugin bundle is loaded through a single
   `Medienreaktor.NeosStudio.plugins` entry in `Settings.yaml`.
 
-[Unreleased]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.11.0...HEAD
+[Unreleased]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.11.1...HEAD
+[2.11.1]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.11.0...2.11.1
 [2.11.0]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.10.1...2.11.0
 [2.10.1]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.10.0...2.10.1
 [2.10.0]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.9.0...2.10.0
