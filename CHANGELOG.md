@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The realtime sidecar requires `@hocuspocus/server` ^4.9.0 (was ^4.8.0); run
+  `npm install` in `Resources/Private/Realtime/` when updating it.
+- The frontend is built on updated dependencies, among them TipTap 3.35,
+  TanStack Query 5.108 and Vite 8.4. Its realtime client,
+  `@hocuspocus/provider` 4.9, matches the sidecar's server.
+- A Studio setting of the wrong type (`publishCelebration: "no"`, say) is
+  now an error instead of silently falling back to the default. Absent
+  settings still fall back.
+
 ### Fixed
 
 - Shared preview links no longer fail with a type error when the page
