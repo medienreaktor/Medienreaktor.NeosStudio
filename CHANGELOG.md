@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Shared preview links no longer fail with a type error when the page
+  renders to a stream rather than a response; Flow 9 views may return
+  either.
+
 ## [2.11.1] - 2026-12-02
 
 ### Fixed
