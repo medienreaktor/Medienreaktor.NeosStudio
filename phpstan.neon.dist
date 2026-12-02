@@ -2,7 +2,7 @@
 # it cannot be installed beside Flow 9.
 
 parameters:
-    level: 5
+    level: 8
     paths:
         - Classes
         - Tests
