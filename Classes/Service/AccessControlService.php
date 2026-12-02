@@ -324,7 +324,7 @@ class AccessControlService
     }
 
     /**
-     * @return array<int, string> the Flow roles that skip access control
+     * @return list<string> the Flow roles that skip access control
      */
     public function bypassRoles(): array
     {

@@ -50,10 +50,10 @@ class RealtimeController extends ActionController
     protected ContentRepositoryRegistry $contentRepositoryRegistry;
 
     /**
-     * Untyped: absent configuration injects null.
+     * Null when the configuration is absent.
      */
     #[Flow\InjectConfiguration(path: 'realtime.sharedSecret')]
-    protected $sharedSecret;
+    protected ?string $sharedSecret = null;
 
     /**
      * The head of the workspace's change feed: {workspace, contentStreamId,
@@ -97,7 +97,7 @@ class RealtimeController extends ActionController
      */
     private function requireSharedSecret(): void
     {
-        $secret = is_string($this->sharedSecret) ? $this->sharedSecret : '';
+        $secret = $this->sharedSecret ?? '';
         if ($secret === '') {
             $this->throwJsonStatus(404, 'not_found', 'Not found.');
         }

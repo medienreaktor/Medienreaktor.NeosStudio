@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Shared preview links no longer fail with a type error when the page
+  renders to a stream rather than a response; Flow 9 views may return
+  either.
+- Reassigning a task whose creator is unknown no longer fails with a type
+  error.
+
+## [2.11.1] - 2026-12-02
+
+### Fixed
+
+- Forms work in the preview: a form on the previewed page (Neos.Fusion.Form,
+  PaperTiger) submits to its own URL, and the preview route only accepted
+  GET, so every submit ended in a 404 and nothing was processed or sent.
+  The route now accepts POST, and the action skips the CSRF check like the
+  core's preview does, because the form validates its own token.
+
 ## [2.11.0] - 2026-12-01
 
 ### Added
@@ -1707,7 +1725,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in `Resources/Private/StudioApi`. A plugin bundle is loaded through a single
   `Medienreaktor.NeosStudio.plugins` entry in `Settings.yaml`.
 
-[Unreleased]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.11.0...HEAD
+[Unreleased]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.11.1...HEAD
+[2.11.1]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.11.0...2.11.1
 [2.11.0]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.10.1...2.11.0
 [2.10.1]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.10.0...2.10.1
 [2.10.0]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.9.0...2.10.0

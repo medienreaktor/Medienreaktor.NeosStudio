@@ -54,8 +54,13 @@
   # The node (contentRepositoryId, workspaceName, dimensionSpacePoint as
   # JSON, nodeAggregateId) and mode (rendering mode name) travel as query
   # parameters.
+  #
+  # POST as well: a form on the previewed page (Neos.Fusion.Form, PaperTiger)
+  # submits to its own URL, which in the iframe is this one. The core's
+  # neos/preview route accepts the POST and lets the page process the form;
+  # a GET-only route turned every submit in the Studio preview into a 404.
   appendExceedingArguments: true
-  httpMethods: ['GET']
+  httpMethods: ['GET', 'POST']
 
 -
   name: 'Studio: OAuth callback / SPA entry'

@@ -43,7 +43,7 @@ final readonly class AccessRoleConstraints implements \JsonSerializable
     /**
      * @param array<int, string> $siteNodeNames empty = every site
      * @param array<int, NodeTreeRule> $nodeTreeRules empty = the whole page tree
-     * @param array<string, array<int, string>> $dimensionValues dimension id => allowed values; absent key = every value
+     * @param array<string, list<string>> $dimensionValues dimension id => allowed values; absent key = every value
      * @param array<int, string> $workspaceNames shared/root workspaces the role may use; empty = all of them
      * @param array<string, bool> $capabilities see self::CAPABILITIES; absent = granted
      */
@@ -333,7 +333,7 @@ final readonly class AccessRoleConstraints implements \JsonSerializable
     /**
      * @param array<array-key, mixed> $dimensionValues PHP turns a numeric key
      *        such as "1" into an integer, so the keys are checked, not assumed
-     * @return array<string, array<int, string>>
+     * @return array<string, list<string>>
      */
     private static function normalizeDimensionValues(array $dimensionValues): array
     {

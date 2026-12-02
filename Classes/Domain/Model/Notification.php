@@ -50,9 +50,11 @@ class Notification
     /**
      * Arbitrary structured data for the notification type (string-keyed).
      * Note: plain "array" because Flow's ClassSchema cannot parse keyed
-     * generics in entity property annotations.
+     * generics in entity property annotations - PHPStan reads the keyed type
+     * from @phpstan-var instead.
      *
      * @var array
+     * @phpstan-var array<string, mixed>
      */
     #[ORM\Column(type: 'json')]
     protected array $payload;

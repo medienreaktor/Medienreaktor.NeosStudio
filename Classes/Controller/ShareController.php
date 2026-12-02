@@ -15,6 +15,7 @@ use Neos\Neos\Domain\Service\NodeTypeNameFactory;
 use Neos\Neos\Domain\SubtreeTagging\NeosVisibilityConstraints;
 use Neos\Neos\View\FusionView;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamInterface;
 
 /**
  * The anonymous consumption side of shareable preview links: renders the one
@@ -59,7 +60,7 @@ class ShareController extends ActionController
     #[Flow\Inject]
     protected SecurityContext $securityContext;
 
-    public function showAction(string $token): ResponseInterface|string
+    public function showAction(string $token): ResponseInterface|StreamInterface
     {
         $link = $this->previewLinkService->validateToken($token);
         if ($link === null) {

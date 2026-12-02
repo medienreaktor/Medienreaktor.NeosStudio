@@ -9,6 +9,9 @@ use Medienreaktor\NeosStudio\Domain\Model\Notification;
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Persistence\Repository;
 
+/**
+ * @extends Repository<Notification>
+ */
 #[Flow\Scope('singleton')]
 class NotificationRepository extends Repository
 {

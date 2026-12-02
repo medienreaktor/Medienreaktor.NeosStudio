@@ -51,68 +51,68 @@ class StudioController extends ActionController
     /**
      * Studio respects the same tree-depth preferences as the classic Neos
      * backend (Neos.Neos.userInterface.navigateComponent.*.loadingDepth).
-     * Untyped: configuration injection may yield null if the path is absent.
+     * Null when the configuration is absent.
      */
     #[Flow\InjectConfiguration(package: 'Neos.Neos', path: 'userInterface.navigateComponent.nodeTree.loadingDepth')]
-    protected $nodeTreeLoadingDepth;
+    protected ?int $nodeTreeLoadingDepth = null;
 
     #[Flow\InjectConfiguration(package: 'Neos.Neos', path: 'userInterface.navigateComponent.structureTree.loadingDepth')]
-    protected $structureTreeLoadingDepth;
+    protected ?int $structureTreeLoadingDepth = null;
 
     /**
      * Third-party plugin bundles to load into the shell. Each package that
      * extends the Studio contributes an entry here (see Settings.yaml for the
      * schema); the SPA build itself has no knowledge of them.
      *
-     * Untyped: absent configuration injects null. This package must not declare
-     * an empty default for the path either - see Settings.yaml for why an empty
+     * Null when the configuration is absent. This package must not declare
+     * an empty default for the path - see Settings.yaml for why an empty
      * array would drop the entries of packages merged before this one.
      *
      * @var array<string, array{javascript?: string, guestJavascript?: string, stylesheet?: string, position?: int}>|null
      */
     #[Flow\InjectConfiguration(path: 'plugins')]
-    protected $plugins;
+    protected ?array $plugins = null;
 
     /**
      * WebSocket URL of the optional realtime sidecar (see "The realtime
-     * sidecar" in the package README). Untyped: absent configuration injects
-     * null.
+     * sidecar" in the package README). Null when the configuration is absent.
      */
     #[Flow\InjectConfiguration(path: 'realtime.websocketUrl')]
-    protected $realtimeWebsocketUrl;
+    protected ?string $realtimeWebsocketUrl = null;
 
     /**
      * Whether the shell offers the classic backend modules in a menu next to
-     * the logo. Untyped: absent configuration injects null.
+     * the logo. Null when the configuration is absent, which hides it.
      */
     #[Flow\InjectConfiguration(path: 'enableLegacyModules')]
-    protected $enableLegacyModules;
+    protected ?bool $enableLegacyModules = null;
 
     /**
      * Whether a successful publish (review dialog) celebrates with a confetti
-     * burst.
-     * Untyped: absent configuration injects null, which keeps the default on.
+     * burst. Null when the configuration is absent, which keeps it on.
      */
     #[Flow\InjectConfiguration(path: 'publishCelebration')]
-    protected $publishCelebration;
+    protected ?bool $publishCelebration = null;
 
     /**
      * The property holding a content node's anchor (its #fragment) and the
-     * one holding its label, for the link dialog's anchor picker. Untyped:
-     * absent configuration injects null, which keeps the defaults.
+     * one holding its label, for the link dialog's anchor picker. Null when
+     * the configuration is absent, which keeps the defaults.
      *
      * @var array{property?: string, labelProperty?: string}|null
      */
     #[Flow\InjectConfiguration(path: 'links.anchors')]
-    protected $linkAnchors;
+    protected ?array $linkAnchors = null;
 
     /**
      * The classic backend's language picker options (locale identifier =>
-     * label) - the profile settings offer the same choice. Untyped: absent
-     * configuration injects null.
+     * label) - the profile settings offer the same choice. Null when the
+     * configuration is absent.
+     *
+     * @var array<string, string>|null
      */
     #[Flow\InjectConfiguration(package: 'Neos.Neos', path: 'userInterface.availableLanguages')]
-    protected $availableLanguages;
+    protected ?array $availableLanguages = null;
 
     #[Flow\Inject]
     protected MenuHelper $menuHelper;
@@ -141,11 +141,11 @@ class StudioController extends ActionController
             'redirectUri' => $redirectUri,
             'scopes' => $scopes,
             'nodeTree' => [
-                'loadingDepth' => (int)($this->nodeTreeLoadingDepth ?? 4),
+                'loadingDepth' => $this->nodeTreeLoadingDepth ?? 4,
             ],
             'structureTree' => [
                 // 0 means unlimited, per the Neos.Neos setting's contract
-                'loadingDepth' => (int)($this->structureTreeLoadingDepth ?? 4),
+                'loadingDepth' => $this->structureTreeLoadingDepth ?? 4,
             ],
             // Label translations: the SPA loads the core's XLIFF-as-JSON
             // bundle for the backend user's interface language at boot.
@@ -180,9 +180,7 @@ class StudioController extends ActionController
             // Optional realtime sidecar; null keeps collaboration on HTTP
             // polling (no extra infrastructure required).
             'realtime' => [
-                'url' => is_string($this->realtimeWebsocketUrl) && $this->realtimeWebsocketUrl !== ''
-                    ? $this->realtimeWebsocketUrl
-                    : null,
+                'url' => $this->realtimeWebsocketUrl !== '' ? $this->realtimeWebsocketUrl : null,
             ],
             // The classic backend modules for the legacy-modules menu; empty
             // unless enableLegacyModules is set (the shell hides the menu).
@@ -199,7 +197,7 @@ class StudioController extends ActionController
      */
     private function linkAnchors(): array
     {
-        $anchors = is_array($this->linkAnchors) ? $this->linkAnchors : [];
+        $anchors = $this->linkAnchors ?? [];
         return [
             'property' => (string)($anchors['property'] ?? 'sectionId'),
             'labelProperty' => (string)($anchors['labelProperty'] ?? 'anchorName'),
@@ -215,7 +213,7 @@ class StudioController extends ActionController
     private function availableLanguages(): array
     {
         $options = [];
-        foreach (is_array($this->availableLanguages) ? $this->availableLanguages : [] as $value => $label) {
+        foreach ($this->availableLanguages ?? [] as $value => $label) {
             $options[] = ['value' => (string)$value, 'label' => (string)$label];
         }
         return $options;
