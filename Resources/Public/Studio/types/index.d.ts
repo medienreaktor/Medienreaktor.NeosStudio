@@ -101,6 +101,1925 @@ declare abstract class Removable {
    */
   protected abstract optionalRemove(): void;
 }
+/** @inline */
+type RetryValue<TError> = boolean | number | ShouldRetryFunction<TError>;
+/** @inline */
+type ShouldRetryFunction<TError = DefaultError> = (failureCount: number, error: TError) => boolean;
+/** @inline */
+type RetryDelayValue<TError> = number | RetryDelayFunction<TError>;
+/** @inline */
+type RetryDelayFunction<TError = DefaultError> = (failureCount: number, error: TError) => number;
+type DropLast<T extends ReadonlyArray<unknown>> = T extends readonly [...infer R, unknown] ? readonly [...R] : never;
+type TuplePrefixes<T extends ReadonlyArray<unknown>> = T extends readonly [] ? readonly [] : TuplePrefixes<DropLast<T>> | T;
+/**
+ * Filters used to select queries, for example in `queryClient.getQueriesData` or `queryClient.invalidateQueries`.
+ * All provided filters must match; filters that are left unspecified are ignored.
+ */
+interface QueryFilters<TQueryKey extends QueryKey = QueryKey> {
+  /**
+   * Filter to active queries, inactive queries or all queries
+   * @defaultValue 'all'
+   */
+  type?: QueryTypeFilter;
+  /**
+   * Match query key exactly
+   */
+  exact?: boolean;
+  /**
+   * Include queries matching this predicate function
+   */
+  predicate?: (query: Query) => boolean;
+  /**
+   * Include queries matching this query key
+   */
+  queryKey?: TQueryKey | TuplePrefixes<TQueryKey>;
+  /**
+   * Include or exclude stale queries
+   */
+  stale?: boolean;
+  /**
+   * Include queries matching their fetchStatus
+   */
+  fetchStatus?: FetchStatus;
+}
+/**
+ * Filters used to select mutations, for example in `mutationCache.findAll` or `queryClient.isMutating`.
+ * All provided filters must match; filters that are left unspecified are ignored.
+ */
+interface MutationFilters<TData = unknown, TError = DefaultError, TVariables = unknown, TOnMutateResult = unknown> {
+  /**
+   * Match mutation key exactly
+   */
+  exact?: boolean;
+  /**
+   * Include mutations matching this predicate function
+   */
+  predicate?: (mutation: Mutation<TData, TError, TVariables, TOnMutateResult>) => boolean;
+  /**
+   * Include mutations matching this mutation key
+   */
+  mutationKey?: TuplePrefixes<MutationKey>;
+  /**
+   * Filter by mutation status
+   */
+  status?: MutationStatus;
+}
+/**
+ * Either a plain value of type `TOutput`, or a function that receives `TInput` and returns `TOutput`.
+ * Used for example by `setQueryData`-style updaters, which accept either the new data directly or a
+ * function that computes it from the previous data. See {@link functionalUpdate}.
+ * @example
+ * ```ts
+ * queryClient.setQueryData(['posts'], newPosts)
+ *
+ * // Or, using an updater function that receives the current data:
+ * queryClient.setQueryData(['posts'], (oldPosts) =>
+ *   oldPosts ? [...oldPosts, newPost] : oldPosts,
+ * )
+ * ```
+ */
+type Updater<TInput, TOutput> = TOutput | ((input: TInput) => TOutput);
+/**
+ * Which queries a filter matches: all of them, only active ones (with enabled observers), or only
+ * inactive ones.
+ */
+type QueryTypeFilter = 'all' | 'active' | 'inactive';
+/**
+ * Intended to be passed as a query's `placeholderData` option, for example
+ * `placeholderData: keepPreviousData`. Instead of resetting the query's data to `undefined` while a new
+ * query key is fetching, it keeps displaying the previously fetched data until the new data arrives.
+ * @param previousData - The data of the previous query key, passed by the observer.
+ * @returns The previous data, unchanged.
+ * @example
+ * ```ts
+ * new QueryObserver(queryClient, {
+ *   queryKey: ['posts', page],
+ *   queryFn: () => fetchPosts(page),
+ *   placeholderData: keepPreviousData,
+ * })
+ * ```
+ */
+declare function keepPreviousData<T>(previousData: T | undefined): T | undefined;
+/**
+ * Sentinel value that can be passed as a query's `queryFn` to conditionally disable the query (equivalent
+ * to `enabled: false`) while preserving full type inference for the query's data. Unlike `enabled: false`,
+ * a query disabled via `skipToken` cannot be triggered with `refetch`.
+ * @example
+ * ```ts
+ * new QueryObserver(queryClient, {
+ *   queryKey: ['post', postId],
+ *   queryFn: postId != null ? () => fetchPost(postId) : skipToken,
+ * })
+ * ```
+ */
+declare const skipToken: unique symbol;
+/**
+ * The type of the {@link skipToken} sentinel value.
+ */
+type SkipToken = typeof skipToken;
+/**
+ * Excludes `undefined` from `T`. Used where a value must be defined, such as the data type that a
+ * defined `initialData` resolves to.
+ */
+type NonUndefinedGuard<T> = T extends undefined ? never : T;
+/**
+ * Like `Omit`, but by default (`'strictly'`) `TKey` must be a key of `TObject`, so omitting a key
+ * that doesn't exist is a type error. Pass `'safely'` to allow other keys too.
+ */
+type OmitKeyof<TObject, TKey extends (TStrictly extends 'safely' ? keyof TObject | (string & Record<never, never>) | (number & Record<never, never>) | (symbol & Record<never, never>) : keyof TObject), TStrictly extends 'strictly' | 'safely' = 'strictly'> = Omit<TObject, TKey>;
+/**
+ * Replaces the types of the properties of `TTargetA` that also exist in `TTargetB` with their types
+ * in `TTargetB`. Properties that only exist in `TTargetB` are not added.
+ */
+type Override<TTargetA, TTargetB> = { [AKey in keyof TTargetA]: AKey extends keyof TTargetB ? TTargetB[AKey] : TTargetA[AKey]; };
+/**
+ * The interface to augment via declaration merging to override Query's default types repository-wide.
+ * Each field it declares replaces the default of the matching type: `defaultError` for {@link DefaultError},
+ * `queryKey` for {@link QueryKey}, `mutationKey` for {@link MutationKey}, `queryMeta` for {@link QueryMeta} and
+ * `mutationMeta` for {@link MutationMeta}. Leave a field out to keep that type's default.
+ * Augment the module you install — `@tanstack/react-query`, `@tanstack/vue-query`,
+ * `@tanstack/solid-query`, `@tanstack/svelte-query`, `@tanstack/preact-query`,
+ * `@tanstack/angular-query` or `@tanstack/lit-query`. Augmenting `@tanstack/query-core`
+ * works too and covers every adapter at once.
+ * @example
+ * ```ts
+ * // Use the module you installed — here, the React adapter.
+ * declare module '@tanstack/react-query' {
+ *   interface Register {
+ *     defaultError: AxiosError
+ *   }
+ * }
+ * ```
+ */
+interface Register {}
+/**
+ * The error type used wherever an error is not given an explicit type parameter.
+ * Defaults to `Error`; declare `defaultError` on {@link Register} to change it everywhere at once.
+ */
+type DefaultError = Register extends {
+  defaultError: infer TError;
+} ? TError : Error;
+/**
+ * The type of a query key — the serializable array that identifies a query in the cache.
+ * Defaults to `ReadonlyArray<unknown>`; declare `queryKey` on {@link Register} to narrow it repository-wide.
+ */
+type QueryKey = Register extends {
+  queryKey: infer TQueryKey;
+} ? TQueryKey extends ReadonlyArray<unknown> ? TQueryKey : TQueryKey extends Array<unknown> ? TQueryKey : ReadonlyArray<unknown> : ReadonlyArray<unknown>;
+declare const dataTagSymbol: unique symbol;
+/**
+ * The type of the `dataTagSymbol` key, under which a {@link DataTag} stores its data type.
+ */
+type dataTagSymbol = typeof dataTagSymbol;
+declare const dataTagErrorSymbol: unique symbol;
+/**
+ * The type of the `dataTagErrorSymbol` key, under which a {@link DataTag} stores its error type.
+ */
+type dataTagErrorSymbol = typeof dataTagErrorSymbol;
+declare const unsetMarker: unique symbol;
+/**
+ * The type of `unsetMarker`, the default error type of a {@link DataTag}. It marks that no error
+ * type was tagged.
+ */
+type UnsetMarker = typeof unsetMarker;
+/**
+ * Matches any type that has been tagged with {@link DataTag}, whatever its data and error types.
+ */
+type AnyDataTag = {
+  /**
+   * The data type the key was tagged with.
+   */
+  [dataTagSymbol]: any;
+  /**
+   * The error type the key was tagged with.
+   */
+  [dataTagErrorSymbol]: any;
+};
+/**
+ * Tags `TType` (usually a query key) with a data type and an optional error type, so that APIs that
+ * receive it, like `queryClient.getQueryData`, can infer them. A type that is already tagged is
+ * returned as is.
+ */
+type DataTag<TType, TValue, TError = UnsetMarker> = TType extends AnyDataTag ? TType : TType & {
+  [dataTagSymbol]: TValue;
+  [dataTagErrorSymbol]: TError;
+};
+/**
+ * An object whose `queryKey` is tagged with {@link DataTag}, like the options returned by
+ * `queryOptions`.
+ */
+type QueryKeyWithDataTag<TQueryKey extends QueryKey = QueryKey, TQueryFnData = unknown, TError = DefaultError> = {
+  /**
+   * The query key, tagged with the query's data and error types.
+   */
+  queryKey: DataTag<TQueryKey, TQueryFnData, TError>;
+};
+/**
+ * The data type tagged on a query key by {@link DataTag}, or `TQueryFnData` if the key is not
+ * tagged.
+ */
+type InferDataFromTag<TQueryFnData, TTaggedQueryKey extends QueryKey> = TTaggedQueryKey extends DataTag<unknown, infer TaggedValue, unknown> ? TaggedValue : TQueryFnData;
+/**
+ * The error type tagged on a query key by {@link DataTag}, or `TError` if the key is not tagged or
+ * was tagged without an error type.
+ */
+type InferErrorFromTag<TError, TTaggedQueryKey extends QueryKey> = TTaggedQueryKey extends DataTag<unknown, unknown, infer TaggedError> ? TaggedError extends UnsetMarker ? TError : TaggedError : TError;
+/** @inline */
+type QueryFunction<T = unknown, TQueryKey extends QueryKey = QueryKey, TPageParam = never> = (context: QueryFunctionContext<TQueryKey, TPageParam>) => T | Promise<T>;
+/** @inline */
+type StaleTime = number | 'static';
+/** @inline */
+type StaleTimeFunction<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey> = StaleTime | ((query: Query<TQueryFnData, TError, TData, TQueryKey>) => StaleTime);
+/** @inline */
+type QueryBooleanOption<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey> = boolean | ((query: Query<TQueryFnData, TError, TData, TQueryKey>) => boolean);
+/** @inline */
+type QueryPersister<T = unknown, TQueryKey extends QueryKey = QueryKey, TPageParam = never> = [TPageParam] extends [never] ? (queryFn: QueryFunction<T, TQueryKey, never>, context: QueryFunctionContext<TQueryKey>, query: Query) => T | Promise<T> : (queryFn: QueryFunction<T, TQueryKey, TPageParam>, context: QueryFunctionContext<TQueryKey>, query: Query) => T | Promise<T>;
+/**
+ * The object passed to `queryFn`: the `QueryClient`, the `queryKey`, an `AbortSignal` that aborts
+ * when the query is cancelled, the query's `meta`, and for infinite queries the `pageParam` of the
+ * page being fetched.
+ */
+type QueryFunctionContext<TQueryKey extends QueryKey = QueryKey, TPageParam = never> = [TPageParam] extends [never] ? {
+  client: QueryClient;
+  queryKey: TQueryKey;
+  signal: AbortSignal;
+  meta: QueryMeta | undefined;
+  pageParam?: unknown;
+  /**
+   * @deprecated
+   * if you want access to the direction, you can add it to the pageParam
+   */
+  direction?: unknown;
+} : {
+  client: QueryClient;
+  queryKey: TQueryKey;
+  signal: AbortSignal;
+  pageParam: TPageParam;
+  /**
+   * @deprecated
+   * if you want access to the direction, you can add it to the pageParam
+   */
+  direction: FetchDirection;
+  meta: QueryMeta | undefined;
+};
+/** @inline */
+type InitialDataFunction<T> = () => T | undefined;
+type NonFunctionGuard<T> = T extends Function ? never : T;
+/** @inline */
+type PlaceholderDataFunction<TQueryFnData = unknown, TError = DefaultError, TQueryData = TQueryFnData, TQueryKey extends QueryKey = QueryKey> = (previousData: TQueryData | undefined, previousQuery: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined) => TQueryData | undefined;
+/** @inline */
+type QueryKeyHashFunction<TQueryKey extends QueryKey> = (queryKey: TQueryKey) => string;
+/** @inline */
+type GetPreviousPageParamFunction<TPageParam, TQueryFnData = unknown> = (firstPage: TQueryFnData, allPages: Array<TQueryFnData>, firstPageParam: TPageParam, allPageParams: Array<TPageParam>) => TPageParam | undefined | null;
+/** @inline */
+type GetNextPageParamFunction<TPageParam, TQueryFnData = unknown> = (lastPage: TQueryFnData, allPages: Array<TQueryFnData>, lastPageParam: TPageParam, allPageParams: Array<TPageParam>) => TPageParam | undefined | null;
+/**
+ * The data shape of an infinite query: every page fetched so far, plus the page param each one was fetched with.
+ * `pages` and `pageParams` are index-aligned — `pageParams[i]` is the param that produced `pages[i]`.
+ */
+interface InfiniteData<TData, TPageParam = unknown> {
+  /**
+   * The data of every page fetched so far, in order.
+   */
+  pages: Array<TData>;
+  /**
+   * The page param each page was fetched with, aligned by index with `pages`.
+   */
+  pageParams: Array<TPageParam>;
+}
+/**
+ * The type of the `meta` object that can be attached to a query and read back from `queryFn`, callbacks and
+ * cache-level handlers. Defaults to `Record<string, unknown>`; declare `queryMeta` on {@link Register} to narrow it.
+ */
+type QueryMeta = Register extends {
+  queryMeta: infer TQueryMeta;
+} ? TQueryMeta extends Record<string, unknown> ? TQueryMeta : Record<string, unknown> : Record<string, unknown>;
+/** @inline */
+type NetworkMode = 'online' | 'always' | 'offlineFirst';
+/** @inline */
+type NotifyOnChangeProps = Array<keyof InfiniteQueryObserverResult> | 'all' | undefined | (() => Array<keyof InfiniteQueryObserverResult> | 'all' | undefined);
+/**
+ * The options of a query itself — its `queryKey`, `queryFn`, retries, `gcTime`, `initialData`,
+ * `meta`, and so on — shared by observers and the `QueryClient` methods that fetch queries.
+ */
+interface QueryOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = never> {
+  /**
+   * If `false`, failed queries will not retry by default.
+   * If `true`, failed queries will retry infinitely.
+   * If set to an integer number, e.g. 3, failed queries will retry until the failed query count meets that number.
+   * If set to a function `(failureCount, error) => boolean` failed queries will retry until the function returns false.
+   *
+   * Defaults to `3` on the client and `0` on the server.
+   */
+  retry?: RetryValue<TError>;
+  /**
+   * This function receives a `retryAttempt` integer and the actual Error and returns the delay to apply before the
+   * next attempt in milliseconds.
+   *
+   * A function like `attempt => Math.min(attempt > 1 ? 2 ** attempt * 1000 : 1000, 30 * 1000)` applies exponential
+   * backoff.
+   *
+   * A function like `attempt => attempt * 1000` applies linear backoff.
+   *
+   * Defaults to a function that applies exponential backoff, capped at 30 seconds.
+   */
+  retryDelay?: RetryDelayValue<TError>;
+  /**
+   * Controls whether a query is allowed to run based on the current network connectivity.
+   * @defaultValue 'online'
+   * @see [Network Mode](https://tanstack.com/query/latest/docs/framework/react/guides/network-mode) for more information.
+   */
+  networkMode?: NetworkMode;
+  /**
+   * The time in milliseconds that unused/inactive cache data remains in memory.
+   * When a query's cache becomes unused or inactive, that cache data will be garbage collected after this duration.
+   * When different garbage collection times are specified, the longest one will be used.
+   * Setting it to `Infinity` will disable garbage collection.
+   *
+   * Defaults to `5 * 60 * 1000` (5 minutes), or `Infinity` during SSR.
+   *
+   * Note: the maximum allowed time is about 24 days, imposed by `setTimeout`'s 32-bit signed integer delay — see
+   * `timeoutManager.setTimeoutProvider` for a workaround.
+   */
+  gcTime?: number;
+  /**
+   * The function that the query will use to request data.
+   * Required, unless a default query function has been set via `queryClient.setQueryDefaults` or
+   * `queryClient.setDefaultOptions`.
+   * Receives a {@link QueryFunctionContext}.
+   * Must return a promise that will either resolve data or throw an error. The data cannot be `undefined`.
+   */
+  queryFn?: QueryFunction<TQueryFnData, TQueryKey, TPageParam> | SkipToken;
+  /**
+   * This option can be used to persist the result of a query to an external storage, bypassing the need to actually
+   * call the `queryFn`. Useful for persisting a query's data across e.g. server/client boundaries.
+   */
+  persister?: QueryPersister<TQueryFnData, NoInfer<TQueryKey>, TPageParam>;
+  /**
+   * The hashed form of `queryKey`, computed with `queryKeyHashFn` (or the default hashing function otherwise). Used
+   * as the actual cache key internally.
+   */
+  queryHash?: string;
+  /**
+   * The query key to use for this query.
+   *
+   * The query key will be hashed into a stable hash. See [Query Keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
+   * for more information.
+   *
+   * The query will automatically update when this key changes (as long as `enabled` is not set to `false`).
+   */
+  queryKey?: TQueryKey;
+  /**
+   * If specified, this function is used to hash the `queryKey` to a string.
+   */
+  queryKeyHashFn?: QueryKeyHashFunction<TQueryKey>;
+  /**
+   * If set, this value will be used as the initial data for the query cache (as long as the query hasn't been
+   * created or cached yet).
+   * If set to a function, the function will be called **once** during the shared/root query initialization, and be
+   * expected to synchronously return the initial data.
+   * Initial data is considered stale by default unless a `staleTime` has been set.
+   * `initialData` **is persisted** to the cache.
+   */
+  initialData?: TData | InitialDataFunction<TData>;
+  /**
+   * If set, this value will be used as the time (in milliseconds) of when the `initialData` itself was last updated.
+   */
+  initialDataUpdatedAt?: number | (() => number | undefined);
+  /** @internal */
+  behavior?: QueryBehavior<TQueryFnData, TError, TData, TQueryKey>;
+  /**
+   * Set this to `false` to disable structural sharing between query results.
+   * Set this to a function which accepts the old and new data and returns resolved data of the same type to implement custom structural sharing logic.
+   * @defaultValue true
+   */
+  structuralSharing?: boolean | ((oldData: unknown | undefined, newData: unknown) => unknown);
+  /** @internal */
+  _defaulted?: boolean;
+  /** @internal */
+  _type?: 'infinite';
+  /**
+   * Additional payload to be stored on each query.
+   * Use this property to pass information that can be used in other places.
+   */
+  meta?: QueryMeta;
+  /**
+   * Maximum number of pages to store in the data of an infinite query.
+   */
+  maxPages?: number;
+}
+/**
+ * Holds the `initialPageParam` option that every infinite query requires.
+ */
+interface InitialPageParam<TPageParam = unknown> {
+  /**
+   * The page param to start from when an infinite query has no pages yet.
+   * It is passed to `queryFn` as `pageParam` for the first page; every page after that gets the
+   * value returned by `getNextPageParam` or `getPreviousPageParam`.
+   * It only applies while the query has no pages: once a first page exists, refetching starts from
+   * that page's own param instead.
+   */
+  initialPageParam: TPageParam;
+}
+/**
+ * The page param options of an infinite query: `initialPageParam`, and the `getNextPageParam` and
+ * `getPreviousPageParam` functions that compute the params of the pages around it.
+ */
+interface InfiniteQueryPageParamsOptions<TQueryFnData = unknown, TPageParam = unknown> extends InitialPageParam<TPageParam> {
+  /**
+   * This function can be set to automatically get the previous cursor for infinite queries.
+   * The result will also be used to determine the value of `hasPreviousPage`.
+   */
+  getPreviousPageParam?: GetPreviousPageParamFunction<TPageParam, TQueryFnData>;
+  /**
+   * This function can be set to automatically get the next cursor for infinite queries.
+   * The result will also be used to determine the value of `hasNextPage`.
+   */
+  getNextPageParam: GetNextPageParamFunction<TPageParam, TQueryFnData>;
+}
+/** @inline */
+type ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey extends QueryKey> = boolean | ((error: TError, query: Query<TQueryFnData, TError, TQueryData, TQueryKey>) => boolean);
+/**
+ * The options of a `QueryObserver`, and of the hooks built on it like `useQuery`: the
+ * {@link QueryOptions} of the query, plus options that control the observer, such as `enabled`,
+ * `staleTime`, `refetchInterval`, `select`, and `placeholderData`.
+ */
+interface QueryObserverOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = never> extends WithRequired<QueryOptions<TQueryFnData, TError, TQueryData, TQueryKey, TPageParam>, 'queryKey'> {
+  /**
+   * Set this to `false` or a function that returns `false` to disable automatic refetching when the query mounts or changes query keys.
+   * To refetch the query, use the `refetch` method returned from the `useQuery` instance.
+   * Accepts a boolean or function that returns a boolean.
+   * @defaultValue true
+   */
+  enabled?: QueryBooleanOption<TQueryFnData, TError, TQueryData, TQueryKey>;
+  /**
+   * The time in milliseconds after data is considered stale.
+   * If set to `Infinity`, the data will never be considered stale.
+   * If set to `'static'`, the data will never be considered stale.
+   * If set to a function, the function will be executed with the query to compute a `staleTime`.
+   * @defaultValue 0
+   */
+  staleTime?: StaleTimeFunction<TQueryFnData, TError, TQueryData, TQueryKey>;
+  /**
+   * If set to a number, the query will continuously refetch at this frequency in milliseconds.
+   * If set to a function, the function will be executed with the latest data and query to compute a frequency
+   * @defaultValue false
+   */
+  refetchInterval?: number | false | ((query: Query<TQueryFnData, TError, TQueryData, TQueryKey>) => number | false | undefined);
+  /**
+   * If set to `true`, the query will continue to refetch while their tab/window is in the background.
+   * @defaultValue false
+   */
+  refetchIntervalInBackground?: boolean;
+  /**
+   * If set to `true`, the query will refetch on window focus if the data is stale.
+   * If set to `false`, the query will not refetch on window focus.
+   * If set to `'always'`, the query will always refetch on window focus (except when `staleTime: 'static'` is used).
+   * If set to a function, the function will be executed with the latest data and query to compute the value.
+   * @defaultValue true
+   */
+  refetchOnWindowFocus?: boolean | 'always' | ((query: Query<TQueryFnData, TError, TQueryData, TQueryKey>) => boolean | 'always');
+  /**
+   * If set to `true`, the query will refetch on reconnect if the data is stale.
+   * If set to `false`, the query will not refetch on reconnect.
+   * If set to `'always'`, the query will always refetch on reconnect (except when `staleTime: 'static'` is used).
+   * If set to a function, the function will be executed with the latest data and query to compute the value.
+   *
+   * Defaults to `true` unless `networkMode` is `'always'`.
+   */
+  refetchOnReconnect?: boolean | 'always' | ((query: Query<TQueryFnData, TError, TQueryData, TQueryKey>) => boolean | 'always');
+  /**
+   * If set to `true`, the query will refetch on mount if the data is stale.
+   * If set to `false`, will disable additional instances of a query to trigger background refetch.
+   * If set to `'always'`, the query will always refetch on mount (except when `staleTime: 'static'` is used).
+   * If set to a function, the function will be executed with the latest data and query to compute the value
+   * @defaultValue true
+   */
+  refetchOnMount?: boolean | 'always' | ((query: Query<TQueryFnData, TError, TQueryData, TQueryKey>) => boolean | 'always');
+  /**
+   * If set to `false`, the query will not be retried on mount if it contains an error.
+   * If set to a function, the function will be executed with the query to compute the value.
+   * @defaultValue true
+   */
+  retryOnMount?: QueryBooleanOption<TQueryFnData, TError, TQueryData, TQueryKey>;
+  /**
+   * If set, the component will only re-render if any of the listed properties change.
+   * When set to `['data', 'error']`, the component will only re-render when the `data` or `error` properties change.
+   * When set to `'all'`, the component will re-render whenever a query is updated.
+   * When set to a function, the function will be executed to compute the list of properties.
+   *
+   * Defaults to `undefined`, in which case property access is tracked automatically, and the
+   * component only re-renders when one of the tracked properties changes.
+   */
+  notifyOnChangeProps?: NotifyOnChangeProps;
+  /**
+   * Whether errors should be thrown instead of setting the `error` property.
+   * If set to `true` or `suspense` is `true`, all errors will be thrown to the error boundary.
+   * If set to `false` and `suspense` is `false`, errors are returned as state.
+   * If set to a function, it will be passed the error and the query, and it should return a boolean indicating whether to show the error in an error boundary (`true`) or return the error as state (`false`).
+   * @defaultValue false
+   */
+  throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>;
+  /**
+   * This option can be used to transform or select a part of the data returned by the query function. It affects
+   * the returned `data` value, but does not affect what gets stored in the query cache.
+   * The `select` function will only run if `data` changed, or if the reference to the `select` function itself
+   * changes. To optimize, memoize the function so its reference stays stable across calls.
+   */
+  select?: (data: TQueryData) => TData;
+  /**
+   * If set to `true`, the query will suspend when `status === 'pending'`
+   * and throw errors when `status === 'error'`.
+   * @defaultValue false
+   */
+  suspense?: boolean;
+  /**
+   * If set, this value will be used as the placeholder data for this particular query observer while the query is still in the `loading` data and no initialData has been provided.
+   */
+  placeholderData?: NonFunctionGuard<TQueryData> | PlaceholderDataFunction<NonFunctionGuard<TQueryData>, TError, NonFunctionGuard<TQueryData>, TQueryKey>;
+  /** @internal */
+  _optimisticResults?: 'optimistic' | 'isRestoring';
+}
+/**
+ * Makes the `TKey` properties of `TTarget` required and non-nullable.
+ */
+type WithRequired<TTarget, TKey extends keyof TTarget> = TTarget & { [_ in TKey]: {}; };
+/**
+ * The {@link QueryObserverOptions} after `QueryClient#defaultQueryOptions` has applied the
+ * defaults, so `throwOnError`, `refetchOnReconnect`, and `queryHash` are always set.
+ */
+type DefaultedQueryObserverOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryData = TQueryFnData, TQueryKey extends QueryKey = QueryKey> = WithRequired<QueryObserverOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>, 'throwOnError' | 'refetchOnReconnect' | 'queryHash'>;
+/**
+ * The options of an `InfiniteQueryObserver`: {@link QueryObserverOptions} whose query data is
+ * {@link InfiniteData}, plus the page param options.
+ */
+interface InfiniteQueryObserverOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown> extends QueryObserverOptions<TQueryFnData, TError, TData, InfiniteData<TQueryFnData, TPageParam>, TQueryKey, TPageParam>, InfiniteQueryPageParamsOptions<TQueryFnData, TPageParam> {}
+/**
+ * The options of `queryClient.query`: the {@link QueryOptions} of the query, plus a `staleTime`
+ * that decides whether cached data is returned instead of fetching, and a `select` that only
+ * transforms the value the call resolves with.
+ */
+interface QueryExecuteOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = never> extends WithRequired<QueryOptions<TQueryFnData, TError, TQueryData, TQueryKey, TPageParam>, 'queryKey'> {
+  /**
+   * Not allowed here, since `initialPageParam` only applies to infinite queries.
+   */
+  initialPageParam?: never;
+  /**
+   * This option can be used to transform or select a part of the data returned by the query function. It affects
+   * the value this call resolves with, but does not affect what gets stored in the query cache.
+   */
+  select?: (data: TQueryData) => TData;
+  /**
+   * The time in milliseconds after data is considered stale.
+   * If the data is fresh it will be returned from the cache.
+   */
+  staleTime?: StaleTimeFunction<TQueryFnData, TError, TQueryData, TQueryKey>;
+}
+/** @deprecated */
+interface FetchQueryOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = never> extends WithRequired<QueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>, 'queryKey'> {
+  /**
+   * Not allowed here, since `initialPageParam` only applies to infinite queries.
+   */
+  initialPageParam?: never;
+  /**
+   * The time in milliseconds after data is considered stale.
+   * If the data is fresh it will be returned from the cache.
+   */
+  staleTime?: StaleTimeFunction<TQueryFnData, TError, TData, TQueryKey>;
+}
+/** @deprecated */
+interface EnsureQueryDataOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = never> extends FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam> {
+  /**
+   * If `true`, stale cached data is returned and also refetched in the background.
+   */
+  revalidateIfStale?: boolean;
+}
+/** @deprecated */
+type EnsureInfiniteQueryDataOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown> = FetchInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam> & {
+  revalidateIfStale?: boolean;
+};
+type InfiniteQueryFetchPageOptions<TQueryFnData, TPageParam> = Pick<InfiniteQueryPageParamsOptions<TQueryFnData, TPageParam>, 'initialPageParam' | 'getNextPageParam'> & {
+  /**
+   * The number of pages to fetch. Defaults to the number of cached pages,
+   * or one page if the cache has no pages.
+   */
+  pages?: number;
+};
+/**
+ * The options of `queryClient.infiniteQuery`. Extends {@link QueryExecuteOptions}
+ * with `initialPageParam`, `getNextPageParam`, and the optional `pages` count.
+ */
+type InfiniteQueryExecuteOptions<TQueryFnData = unknown, TError = DefaultError, TData = InfiniteData<TQueryFnData>, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown> = Omit<QueryExecuteOptions<TQueryFnData, TError, TData, InfiniteData<TQueryFnData, TPageParam>, TQueryKey, TPageParam>, 'initialPageParam'> & InfiniteQueryFetchPageOptions<TQueryFnData, TPageParam>;
+/** @deprecated */
+type FetchInfiniteQueryOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown> = Omit<FetchQueryOptions<TQueryFnData, TError, InfiniteData<TData, TPageParam>, TQueryKey, TPageParam>, 'initialPageParam'> & InfiniteQueryFetchPageOptions<TQueryFnData, TPageParam>;
+/**
+ * Options shared by the `QueryClient` and observer methods that refetch queries, controlling
+ * whether a failed refetch makes the returned promise reject.
+ */
+interface ResultOptions {
+  /**
+   * If set to `true`, the method throws if any of the underlying query refetch tasks fail.
+   * If set to `false`, failed refetches are swallowed and not surfaced to the caller.
+   * @defaultValue false
+   */
+  throwOnError?: boolean;
+}
+/**
+ * Options of the methods that refetch queries, like `refetch` and `queryClient.refetchQueries`.
+ */
+interface RefetchOptions extends ResultOptions {
+  /**
+   * If set to `true`, a currently running request will be cancelled before a new request is made
+   *
+   * If set to `false`, no refetch will be made if there is already a request running.
+   * @defaultValue true
+   */
+  cancelRefetch?: boolean;
+}
+/**
+ * The filters of `queryClient.invalidateQueries`: the {@link QueryFilters} that select the queries
+ * to invalidate, plus `refetchType` to choose which of them are refetched.
+ */
+interface InvalidateQueryFilters<TQueryKey extends QueryKey = QueryKey> extends QueryFilters<TQueryKey> {
+  /**
+   * Controls which of the matched (now-invalidated) queries are refetched in the background.
+   *
+   * - `'active'`: only queries with at least one active observer are refetched.
+   * - `'inactive'`: only queries with no active observer are refetched.
+   * - `'all'`: every matched query is refetched, active or not.
+   * - `'none'`: no query is refetched; matched queries are only marked as invalidated.
+   * @defaultValue 'active'
+   */
+  refetchType?: QueryTypeFilter | 'none';
+}
+/**
+ * The filters of `queryClient.refetchQueries`, which select the queries to refetch.
+ */
+interface RefetchQueryFilters<TQueryKey extends QueryKey = QueryKey> extends QueryFilters<TQueryKey> {}
+/**
+ * Options of `queryClient.invalidateQueries`, applied to the refetch that follows the invalidation.
+ */
+interface InvalidateOptions extends RefetchOptions {}
+/**
+ * Options of `queryClient.resetQueries`, applied to the refetch of the active queries after the
+ * reset.
+ */
+interface ResetOptions extends RefetchOptions {}
+/**
+ * Options of `fetchNextPage` on an infinite query result.
+ */
+interface FetchNextPageOptions extends ResultOptions {
+  /**
+   * If set to `true`, calling `fetchNextPage` repeatedly will invoke `queryFn` every time,
+   * whether the previous invocation has resolved or not. Also, the result from previous invocations will be ignored.
+   *
+   * If set to `false`, calling `fetchNextPage` repeatedly won't have any effect until the first invocation has resolved.
+   * @defaultValue true
+   */
+  cancelRefetch?: boolean;
+}
+/**
+ * Options of `fetchPreviousPage` on an infinite query result.
+ */
+interface FetchPreviousPageOptions extends ResultOptions {
+  /**
+   * If set to `true`, calling `fetchPreviousPage` repeatedly will invoke `queryFn` every time,
+   * whether the previous invocation has resolved or not. Also, the result from previous invocations will be ignored.
+   *
+   * If set to `false`, calling `fetchPreviousPage` repeatedly won't have any effect until the first invocation has resolved.
+   * @defaultValue true
+   */
+  cancelRefetch?: boolean;
+}
+/** @inline */
+type QueryStatus = 'pending' | 'error' | 'success';
+/** @inline */
+type FetchStatus = 'fetching' | 'paused' | 'idle';
+/**
+ * The properties shared by every state of a query result, like `data`, `error`, `status`, the
+ * `is*` flags, and `refetch`. Each `QueryObserver*Result` narrows them for one state.
+ */
+interface QueryObserverBaseResult<TData = unknown, TError = DefaultError> {
+  /**
+   * The last successfully resolved data for the query.
+   */
+  data: TData | undefined;
+  /**
+   * The timestamp for when the query most recently returned the `status` as `"success"`.
+   */
+  dataUpdatedAt: number;
+  /**
+   * The error object for the query, if an error was thrown.
+   * - Defaults to `null`.
+   */
+  error: TError | null;
+  /**
+   * The timestamp for when the query most recently returned the `status` as `"error"`.
+   */
+  errorUpdatedAt: number;
+  /**
+   * The failure count for the query.
+   * - Incremented every time the query fails.
+   * - Reset to `0` when the query succeeds.
+   */
+  failureCount: number;
+  /**
+   * The failure reason for the query retry.
+   * - Reset to `null` when the query succeeds.
+   */
+  failureReason: TError | null;
+  /**
+   * The sum of all errors.
+   */
+  errorUpdateCount: number;
+  /**
+   * A derived boolean from the `status` variable, provided for convenience.
+   * - `true` if the query has an error from a fetch that failed after its retries, or if `select` threw.
+   */
+  isError: boolean;
+  /**
+   * Will be `true` if the query has been fetched.
+   */
+  isFetched: boolean;
+  /**
+   * Will be `true` if the query has been fetched after the component mounted.
+   * - This property can be used to not show any previously cached data.
+   */
+  isFetchedAfterMount: boolean;
+  /**
+   * A derived boolean from the `fetchStatus` variable, provided for convenience.
+   * - `true` whenever the `queryFn` is executing, which includes initial `pending` as well as background refetch.
+   */
+  isFetching: boolean;
+  /**
+   * Is `true` whenever the first fetch for a query is in-flight.
+   * - Is the same as `isFetching && isPending`.
+   */
+  isLoading: boolean;
+  /**
+   * Will be `true` if the query has no cached data, no data from `placeholderData` and no error.
+   */
+  isPending: boolean;
+  /**
+   * Will be `true` if the query has an error and no data to display.
+   */
+  isLoadingError: boolean;
+  /**
+   * @deprecated `isInitialLoading` is being deprecated in favor of `isLoading`
+   * and will be removed in the next major version.
+   */
+  isInitialLoading: boolean;
+  /**
+   * A derived boolean from the `fetchStatus` variable, provided for convenience.
+   * - The query wanted to fetch, but has been `paused`.
+   */
+  isPaused: boolean;
+  /**
+   * Will be `true` if the data shown is the placeholder data.
+   */
+  isPlaceholderData: boolean;
+  /**
+   * Will be `true` if the query has an error and still has data to display (for infinite queries, not after a failed page fetch).
+   */
+  isRefetchError: boolean;
+  /**
+   * Is `true` whenever a background refetch is in-flight, which _does not_ include initial `pending`.
+   * - Is the same as `isFetching && !isPending`.
+   */
+  isRefetching: boolean;
+  /**
+   * Will be `true` if the data in the cache is invalidated or if the data is older than the given `staleTime`.
+   */
+  isStale: boolean;
+  /**
+   * A derived boolean from the `status` variable, provided for convenience.
+   * - `true` if the query has cached data or data from `placeholderData`, and no error.
+   */
+  isSuccess: boolean;
+  /**
+   * `true` if this observer is enabled, `false` otherwise.
+   */
+  isEnabled: boolean;
+  /**
+   * A function to manually refetch the query.
+   */
+  refetch: (options?: RefetchOptions) => Promise<QueryObserverResult<TData, TError>>;
+  /**
+   * The status of the query.
+   * - Will be:
+   *   - `error` if the query has an error from a fetch that failed after its retries, or if `select` threw.
+   *   - `success` if the query has cached data (even if `select` returns `undefined`) or data from `placeholderData`, and no error.
+   *   - `pending` otherwise, since the query has no cached data, no data from `placeholderData` and no error.
+   */
+  status: QueryStatus;
+  /**
+   * The fetch status of the query.
+   * - `fetching`: Is `true` whenever the queryFn is executing, which includes initial `pending` as well as background refetch.
+   * - `paused`: The query wanted to fetch, but has been `paused`.
+   * - `idle`: The query is not fetching.
+   * - See [Network Mode](https://tanstack.com/query/latest/docs/framework/react/guides/network-mode) for more information.
+   */
+  fetchStatus: FetchStatus;
+}
+/**
+ * A query result in the `pending` state: the query has no data yet.
+ */
+interface QueryObserverPendingResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
+  /**
+   * `undefined`, since the query has no data yet.
+   */
+  data: undefined;
+  /**
+   * `null`, since the query isn't in the `error` state.
+   */
+  error: null;
+  /**
+   * `false`, since the query isn't in the `error` state.
+   */
+  isError: false;
+  /**
+   * `true`, since the query has no cached data, no data from `placeholderData` and no error.
+   */
+  isPending: true;
+  /**
+   * `false`, since the query didn't fail while fetching for the first time.
+   */
+  isLoadingError: false;
+  /**
+   * `false`, since the query didn't fail while refetching.
+   */
+  isRefetchError: false;
+  /**
+   * `false`, since the query isn't in the `success` state.
+   */
+  isSuccess: false;
+  /**
+   * `false`, since the data shown isn't the `placeholderData`.
+   */
+  isPlaceholderData: false;
+  /**
+   * `'pending'`, since the query has no cached data, no data from `placeholderData` and no error.
+   */
+  status: 'pending';
+}
+/**
+ * A query result in the `pending` state while the first fetch is in flight, so `isLoading` is
+ * `true`.
+ */
+interface QueryObserverLoadingResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
+  /**
+   * `undefined`, since the query has no data yet.
+   */
+  data: undefined;
+  /**
+   * `null`, since the query isn't in the `error` state.
+   */
+  error: null;
+  /**
+   * `false`, since the query isn't in the `error` state.
+   */
+  isError: false;
+  /**
+   * `true`, since the query has no cached data, no data from `placeholderData` and no error.
+   */
+  isPending: true;
+  /**
+   * `true`, since the first fetch is in flight.
+   */
+  isLoading: true;
+  /**
+   * `false`, since the query didn't fail while fetching for the first time.
+   */
+  isLoadingError: false;
+  /**
+   * `false`, since the query didn't fail while refetching.
+   */
+  isRefetchError: false;
+  /**
+   * `false`, since the query isn't in the `success` state.
+   */
+  isSuccess: false;
+  /**
+   * `false`, since the data shown isn't the `placeholderData`.
+   */
+  isPlaceholderData: false;
+  /**
+   * `'pending'`, since the query has no cached data, no data from `placeholderData` and no error.
+   */
+  status: 'pending';
+}
+/**
+ * A query result in the `error` state with no data to display, since a fetch or `select` failed.
+ */
+interface QueryObserverLoadingErrorResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
+  /**
+   * `undefined`, since there was no data to display when a fetch or `select` failed.
+   */
+  data: undefined;
+  /**
+   * The error the fetch or `select` failed with.
+   */
+  error: TError;
+  /**
+   * `true`, since the query is in the `error` state.
+   */
+  isError: true;
+  /**
+   * `false`, since the query has cached data, data from `placeholderData` or an error.
+   */
+  isPending: false;
+  /**
+   * `false`, since the first fetch isn't in flight.
+   */
+  isLoading: false;
+  /**
+   * `true`, since the query has an error and no data to display.
+   */
+  isLoadingError: true;
+  /**
+   * `false`, since the query didn't fail while refetching.
+   */
+  isRefetchError: false;
+  /**
+   * `false`, since the query isn't in the `success` state.
+   */
+  isSuccess: false;
+  /**
+   * `false`, since the data shown isn't the `placeholderData`.
+   */
+  isPlaceholderData: false;
+  /**
+   * `'error'`, since a fetch failed after its retries or `select` threw.
+   */
+  status: 'error';
+}
+/**
+ * A query result in the `error` state that keeps the data from before a fetch or `select` failed.
+ */
+interface QueryObserverRefetchErrorResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
+  /**
+   * The data from before the fetch or `select` failed, which is kept.
+   */
+  data: TData;
+  /**
+   * The error the fetch or `select` failed with.
+   */
+  error: TError;
+  /**
+   * `true`, since the query is in the `error` state.
+   */
+  isError: true;
+  /**
+   * `false`, since the query has cached data, data from `placeholderData` or an error.
+   */
+  isPending: false;
+  /**
+   * `false`, since the first fetch isn't in flight.
+   */
+  isLoading: false;
+  /**
+   * `false`, since the query didn't fail while fetching for the first time.
+   */
+  isLoadingError: false;
+  /**
+   * `true`, since the query has an error and still has data to display.
+   */
+  isRefetchError: true;
+  /**
+   * `false`, since the query isn't in the `success` state.
+   */
+  isSuccess: false;
+  /**
+   * `false`, since the data shown isn't the `placeholderData`.
+   */
+  isPlaceholderData: false;
+  /**
+   * `'error'`, since a fetch failed after its retries or `select` threw.
+   */
+  status: 'error';
+}
+/**
+ * A query result in the `success` state with data from the cache.
+ */
+interface QueryObserverSuccessResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
+  /**
+   * The last successfully resolved data for the query.
+   */
+  data: TData;
+  /**
+   * `null`, since the query isn't in the `error` state.
+   */
+  error: null;
+  /**
+   * `false`, since the query isn't in the `error` state.
+   */
+  isError: false;
+  /**
+   * `false`, since the query has cached data, data from `placeholderData` or an error.
+   */
+  isPending: false;
+  /**
+   * `false`, since the first fetch isn't in flight.
+   */
+  isLoading: false;
+  /**
+   * `false`, since the query didn't fail while fetching for the first time.
+   */
+  isLoadingError: false;
+  /**
+   * `false`, since the query didn't fail while refetching.
+   */
+  isRefetchError: false;
+  /**
+   * `true`, since the query is in the `success` state.
+   */
+  isSuccess: true;
+  /**
+   * `false`, since the data shown isn't the `placeholderData`.
+   */
+  isPlaceholderData: false;
+  /**
+   * `'success'`, since the query has cached data and no error from a fetch or from
+   * `select`.
+   */
+  status: 'success';
+}
+/**
+ * A query result in the `success` state that shows `placeholderData` while the query has no data
+ * yet.
+ */
+interface QueryObserverPlaceholderResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
+  /**
+   * The `placeholderData` shown while the query has no data yet.
+   */
+  data: TData;
+  /**
+   * `false`, since the query isn't in the `error` state.
+   */
+  isError: false;
+  /**
+   * `null`, since the query isn't in the `error` state.
+   */
+  error: null;
+  /**
+   * `false`, since the query has cached data, data from `placeholderData` or an error.
+   */
+  isPending: false;
+  /**
+   * `false`, since the first fetch isn't in flight.
+   */
+  isLoading: false;
+  /**
+   * `false`, since the query didn't fail while fetching for the first time.
+   */
+  isLoadingError: false;
+  /**
+   * `false`, since the query didn't fail while refetching.
+   */
+  isRefetchError: false;
+  /**
+   * `true`, since the query is in the `success` state.
+   */
+  isSuccess: true;
+  /**
+   * `true`, since the data shown is the `placeholderData`.
+   */
+  isPlaceholderData: true;
+  /**
+   * `'success'`, since the query shows `placeholderData` and has no error from a fetch or
+   * from `select`.
+   */
+  status: 'success';
+}
+/**
+ * A query result that always has `data`: the success and refetch error states.
+ */
+type DefinedQueryObserverResult<TData = unknown, TError = DefaultError> = QueryObserverRefetchErrorResult<TData, TError> | QueryObserverSuccessResult<TData, TError>;
+/**
+ * The result of a `QueryObserver`, and of the hooks built on it like `useQuery`. Narrow it by
+ * `status` or the `is*` flags to get the type of each state.
+ */
+type QueryObserverResult<TData = unknown, TError = DefaultError> = DefinedQueryObserverResult<TData, TError> | QueryObserverLoadingErrorResult<TData, TError> | QueryObserverLoadingResult<TData, TError> | QueryObserverPendingResult<TData, TError> | QueryObserverPlaceholderResult<TData, TError>;
+/**
+ * The properties shared by every state of an infinite query result: those of
+ * {@link QueryObserverBaseResult}, plus `fetchNextPage`, `fetchPreviousPage`, and the flags about
+ * them, like `hasNextPage` and `isFetchingNextPage`.
+ */
+interface InfiniteQueryObserverBaseResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
+  /**
+   * This function allows you to fetch the next "page" of results.
+   */
+  fetchNextPage: (options?: FetchNextPageOptions) => Promise<InfiniteQueryObserverResult<TData, TError>>;
+  /**
+   * This function allows you to fetch the previous "page" of results.
+   */
+  fetchPreviousPage: (options?: FetchPreviousPageOptions) => Promise<InfiniteQueryObserverResult<TData, TError>>;
+  /**
+   * Will be `true` if there is a next page to be fetched (known via the `getNextPageParam` option).
+   */
+  hasNextPage: boolean;
+  /**
+   * Will be `true` if there is a previous page to be fetched (known via the `getPreviousPageParam` option).
+   */
+  hasPreviousPage: boolean;
+  /**
+   * Will be `true` if the query failed while fetching the next page.
+   */
+  isFetchNextPageError: boolean;
+  /**
+   * Will be `true` while fetching the next page with `fetchNextPage`.
+   */
+  isFetchingNextPage: boolean;
+  /**
+   * Will be `true` if the query failed while fetching the previous page.
+   */
+  isFetchPreviousPageError: boolean;
+  /**
+   * Will be `true` while fetching the previous page with `fetchPreviousPage`.
+   */
+  isFetchingPreviousPage: boolean;
+}
+/**
+ * An infinite query result in the `pending` state: the query has no data yet.
+ */
+interface InfiniteQueryObserverPendingResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
+  /**
+   * `undefined`, since the query has no data yet.
+   */
+  data: undefined;
+  /**
+   * `null`, since the query isn't in the `error` state.
+   */
+  error: null;
+  /**
+   * `false`, since the query isn't in the `error` state.
+   */
+  isError: false;
+  /**
+   * `true`, since the query has no cached data, no data from `placeholderData` and no error.
+   */
+  isPending: true;
+  /**
+   * `false`, since the query didn't fail while fetching for the first time.
+   */
+  isLoadingError: false;
+  /**
+   * `false`, since the query didn't fail while refetching.
+   */
+  isRefetchError: false;
+  /**
+   * `false`, since fetching the next page didn't fail.
+   */
+  isFetchNextPageError: false;
+  /**
+   * `false`, since fetching the previous page didn't fail.
+   */
+  isFetchPreviousPageError: false;
+  /**
+   * `false`, since the query isn't in the `success` state.
+   */
+  isSuccess: false;
+  /**
+   * `false`, since the data shown isn't the `placeholderData`.
+   */
+  isPlaceholderData: false;
+  /**
+   * `'pending'`, since the query has no cached data, no data from `placeholderData` and no error.
+   */
+  status: 'pending';
+}
+/**
+ * An infinite query result in the `pending` state while the first fetch is in flight, so
+ * `isLoading` is `true`.
+ */
+interface InfiniteQueryObserverLoadingResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
+  /**
+   * `undefined`, since the query has no data yet.
+   */
+  data: undefined;
+  /**
+   * `null`, since the query isn't in the `error` state.
+   */
+  error: null;
+  /**
+   * `false`, since the query isn't in the `error` state.
+   */
+  isError: false;
+  /**
+   * `true`, since the query has no cached data, no data from `placeholderData` and no error.
+   */
+  isPending: true;
+  /**
+   * `true`, since the first fetch is in flight.
+   */
+  isLoading: true;
+  /**
+   * `false`, since the query didn't fail while fetching for the first time.
+   */
+  isLoadingError: false;
+  /**
+   * `false`, since the query didn't fail while refetching.
+   */
+  isRefetchError: false;
+  /**
+   * `false`, since fetching the next page didn't fail.
+   */
+  isFetchNextPageError: false;
+  /**
+   * `false`, since fetching the previous page didn't fail.
+   */
+  isFetchPreviousPageError: false;
+  /**
+   * `false`, since the query isn't in the `success` state.
+   */
+  isSuccess: false;
+  /**
+   * `false`, since the data shown isn't the `placeholderData`.
+   */
+  isPlaceholderData: false;
+  /**
+   * `'pending'`, since the query has no cached data, no data from `placeholderData` and no error.
+   */
+  status: 'pending';
+}
+/**
+ * An infinite query result in the `error` state with no data to display, since a fetch or `select` failed.
+ */
+interface InfiniteQueryObserverLoadingErrorResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
+  /**
+   * `undefined`, since there was no data to display when a fetch or `select` failed.
+   */
+  data: undefined;
+  /**
+   * The error the fetch or `select` failed with.
+   */
+  error: TError;
+  /**
+   * `true`, since the query is in the `error` state.
+   */
+  isError: true;
+  /**
+   * `false`, since the query has cached data, data from `placeholderData` or an error.
+   */
+  isPending: false;
+  /**
+   * `false`, since the first fetch isn't in flight.
+   */
+  isLoading: false;
+  /**
+   * `true`, since the query has an error and no data to display.
+   */
+  isLoadingError: true;
+  /**
+   * `false`, since the query didn't fail while refetching.
+   */
+  isRefetchError: false;
+  /**
+   * `false`, since fetching the next page didn't fail.
+   */
+  isFetchNextPageError: false;
+  /**
+   * `false`, since fetching the previous page didn't fail.
+   */
+  isFetchPreviousPageError: false;
+  /**
+   * `false`, since the query isn't in the `success` state.
+   */
+  isSuccess: false;
+  /**
+   * `false`, since the data shown isn't the `placeholderData`.
+   */
+  isPlaceholderData: false;
+  /**
+   * `'error'`, since a fetch failed after its retries or `select` threw.
+   */
+  status: 'error';
+}
+/**
+ * An infinite query result in the `error` state that keeps the data from before a fetch or `select`
+ * failed.
+ */
+interface InfiniteQueryObserverRefetchErrorResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
+  /**
+   * The data from before the fetch or `select` failed, which is kept.
+   */
+  data: TData;
+  /**
+   * The error the fetch or `select` failed with.
+   */
+  error: TError;
+  /**
+   * `true`, since the query is in the `error` state.
+   */
+  isError: true;
+  /**
+   * `false`, since the query has cached data, data from `placeholderData` or an error.
+   */
+  isPending: false;
+  /**
+   * `false`, since the first fetch isn't in flight.
+   */
+  isLoading: false;
+  /**
+   * `false`, since the query didn't fail while fetching for the first time.
+   */
+  isLoadingError: false;
+  /**
+   * `true`, since the query has an error, still has data to display, and didn't fail fetching a page.
+   */
+  isRefetchError: true;
+  /**
+   * `false`, since the query isn't in the `success` state.
+   */
+  isSuccess: false;
+  /**
+   * `false`, since the data shown isn't the `placeholderData`.
+   */
+  isPlaceholderData: false;
+  /**
+   * `'error'`, since a fetch failed after its retries or `select` threw.
+   */
+  status: 'error';
+}
+/**
+ * An infinite query result in the `success` state with data from the cache.
+ */
+interface InfiniteQueryObserverSuccessResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
+  /**
+   * The last successfully resolved data for the query.
+   */
+  data: TData;
+  /**
+   * `null`, since the query isn't in the `error` state.
+   */
+  error: null;
+  /**
+   * `false`, since the query isn't in the `error` state.
+   */
+  isError: false;
+  /**
+   * `false`, since the query has cached data, data from `placeholderData` or an error.
+   */
+  isPending: false;
+  /**
+   * `false`, since the first fetch isn't in flight.
+   */
+  isLoading: false;
+  /**
+   * `false`, since the query didn't fail while fetching for the first time.
+   */
+  isLoadingError: false;
+  /**
+   * `false`, since the query didn't fail while refetching.
+   */
+  isRefetchError: false;
+  /**
+   * `false`, since fetching the next page didn't fail.
+   */
+  isFetchNextPageError: false;
+  /**
+   * `false`, since fetching the previous page didn't fail.
+   */
+  isFetchPreviousPageError: false;
+  /**
+   * `true`, since the query is in the `success` state.
+   */
+  isSuccess: true;
+  /**
+   * `false`, since the data shown isn't the `placeholderData`.
+   */
+  isPlaceholderData: false;
+  /**
+   * `'success'`, since the query has cached data and no error from a fetch or from
+   * `select`.
+   */
+  status: 'success';
+}
+/**
+ * An infinite query result in the `success` state that shows `placeholderData` while the query has
+ * no data yet.
+ */
+interface InfiniteQueryObserverPlaceholderResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
+  /**
+   * The `placeholderData` shown while the query has no data yet.
+   */
+  data: TData;
+  /**
+   * `false`, since the query isn't in the `error` state.
+   */
+  isError: false;
+  /**
+   * `null`, since the query isn't in the `error` state.
+   */
+  error: null;
+  /**
+   * `false`, since the query has cached data, data from `placeholderData` or an error.
+   */
+  isPending: false;
+  /**
+   * `false`, since the first fetch isn't in flight.
+   */
+  isLoading: false;
+  /**
+   * `false`, since the query didn't fail while fetching for the first time.
+   */
+  isLoadingError: false;
+  /**
+   * `false`, since the query didn't fail while refetching.
+   */
+  isRefetchError: false;
+  /**
+   * `true`, since the query is in the `success` state.
+   */
+  isSuccess: true;
+  /**
+   * `true`, since the data shown is the `placeholderData`.
+   */
+  isPlaceholderData: true;
+  /**
+   * `false`, since fetching the next page didn't fail.
+   */
+  isFetchNextPageError: false;
+  /**
+   * `false`, since fetching the previous page didn't fail.
+   */
+  isFetchPreviousPageError: false;
+  /**
+   * `'success'`, since the query shows `placeholderData` and has no error from a fetch or
+   * from `select`.
+   */
+  status: 'success';
+}
+/**
+ * An infinite query result that always has `data`: the success and refetch error states.
+ */
+type DefinedInfiniteQueryObserverResult<TData = unknown, TError = DefaultError> = InfiniteQueryObserverRefetchErrorResult<TData, TError> | InfiniteQueryObserverSuccessResult<TData, TError>;
+/**
+ * The result of an `InfiniteQueryObserver`, and of the hooks built on it like `useInfiniteQuery`.
+ * Narrow it by `status` or the `is*` flags to get the type of each state.
+ */
+type InfiniteQueryObserverResult<TData = unknown, TError = DefaultError> = DefinedInfiniteQueryObserverResult<TData, TError> | InfiniteQueryObserverLoadingErrorResult<TData, TError> | InfiniteQueryObserverLoadingResult<TData, TError> | InfiniteQueryObserverPendingResult<TData, TError> | InfiniteQueryObserverPlaceholderResult<TData, TError>;
+/**
+ * The type of a mutation key — the serializable array used to identify and filter mutations.
+ * Defaults to `ReadonlyArray<unknown>`; declare `mutationKey` on {@link Register} to narrow it repository-wide.
+ */
+type MutationKey = Register extends {
+  mutationKey: infer TMutationKey;
+} ? TMutationKey extends ReadonlyArray<unknown> ? TMutationKey : TMutationKey extends Array<unknown> ? TMutationKey : ReadonlyArray<unknown> : ReadonlyArray<unknown>;
+/** @inline */
+type MutationStatus = 'idle' | 'pending' | 'success' | 'error';
+/**
+ * Groups mutations so they run one after another instead of in parallel.
+ * Mutations that share the same `id` form a queue: while one is running, the others wait in `isPaused: true`
+ * state and resume automatically when their turn comes. Mutations with no scope always run in parallel.
+ */
+type MutationScope = {
+  /**
+   * The scope's identifier. Mutations with the same `id` run one after another.
+   */
+  id: string;
+};
+/**
+ * The type of the `meta` object that can be attached to a mutation and read back from `mutationFn`, callbacks and
+ * cache-level handlers. Defaults to `Record<string, unknown>`; declare `mutationMeta` on {@link Register} to narrow it.
+ */
+type MutationMeta = Register extends {
+  mutationMeta: infer TMutationMeta;
+} ? TMutationMeta extends Record<string, unknown> ? TMutationMeta : Record<string, unknown> : Record<string, unknown>;
+/**
+ * The object passed to `mutationFn` and the mutation callbacks: the `QueryClient`, the mutation's
+ * `meta`, and its `mutationKey`.
+ */
+type MutationFunctionContext = {
+  /**
+   * The `QueryClient` the mutation runs in.
+   */
+  client: QueryClient;
+  /**
+   * The `meta` of the mutation options.
+   */
+  meta: MutationMeta | undefined;
+  /**
+   * The `mutationKey` of the mutation options, if set.
+   */
+  mutationKey?: MutationKey;
+};
+/** @inline */
+type MutationFunction<TData = unknown, TVariables = unknown> = (variables: TVariables, context: MutationFunctionContext) => Promise<TData>;
+/**
+ * The options of a mutation: its `mutationFn`, `mutationKey`, callbacks, retries, `scope`, and so
+ * on.
+ */
+interface MutationOptions<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> {
+  /**
+   * The function that performs the asynchronous task this mutation runs.
+   * Required, unless a default mutation function has been set for the matching `mutationKey` via
+   * `queryClient.setMutationDefaults`.
+   * Receives the `variables` passed to `mutate`, and a {@link MutationFunctionContext} holding the
+   * `QueryClient`, the `mutationKey` and `meta`.
+   * Must return a promise that resolves the mutation's data.
+   */
+  mutationFn?: MutationFunction<TData, TVariables>;
+  /**
+   * The key to use for this mutation. Optional, but required to inherit defaults registered with
+   * `queryClient.setMutationDefaults`, and to match this mutation with `useMutationState` or
+   * `queryClient.isMutating`.
+   */
+  mutationKey?: MutationKey;
+  /**
+   * This function fires before the mutation function runs, and receives the same variables.
+   * Useful for optimistic updates applied in the hope that the mutation succeeds.
+   * The value it returns is passed to `onSuccess`, `onError` and `onSettled` as `onMutateResult`,
+   * which is where an optimistic update is usually rolled back.
+   * If a promise is returned, it is awaited before the mutation function runs.
+   */
+  onMutate?: (variables: TVariables, context: MutationFunctionContext) => Promise<TOnMutateResult> | TOnMutateResult;
+  /**
+   * This function fires when the mutation succeeds, and is passed the mutation's result.
+   * If a promise is returned, it is awaited before `onSettled` runs.
+   */
+  onSuccess?: (data: TData, variables: TVariables, onMutateResult: TOnMutateResult, context: MutationFunctionContext) => Promise<unknown> | unknown;
+  /**
+   * This function fires when the mutation encounters an error, and is passed the error.
+   * If a promise is returned, it is awaited before `onSettled` runs.
+   */
+  onError?: (error: TError, variables: TVariables, onMutateResult: TOnMutateResult | undefined, context: MutationFunctionContext) => Promise<unknown> | unknown;
+  /**
+   * This function fires when the mutation either succeeds or errors, and is passed either the data
+   * or the error.
+   * If a promise is returned, it is awaited before the mutation settles.
+   */
+  onSettled?: (data: TData | undefined, error: TError | null, variables: TVariables, onMutateResult: TOnMutateResult | undefined, context: MutationFunctionContext) => Promise<unknown> | unknown;
+  /**
+   * If `false`, failed mutations will not retry by default.
+   * If `true`, failed mutations will retry infinitely.
+   * If set to an integer number, e.g. 3, failed mutations will retry until the failed mutation count meets that number.
+   * If set to a function `(failureCount, error) => boolean` failed mutations will retry until the function returns false.
+   * @defaultValue 0
+   */
+  retry?: RetryValue<TError>;
+  /**
+   * This function receives a `retryAttempt` integer and the actual Error and returns the delay to apply before the
+   * next attempt in milliseconds.
+   *
+   * Defaults to a function that applies exponential backoff, capped at 30 seconds.
+   */
+  retryDelay?: RetryDelayValue<TError>;
+  /**
+   * Controls whether a mutation is allowed to run based on the current network connectivity.
+   * @defaultValue 'online'
+   * @see [Network Mode](https://tanstack.com/query/latest/docs/framework/react/guides/network-mode) for more information.
+   */
+  networkMode?: NetworkMode;
+  /**
+   * The time in milliseconds that an unused/inactive mutation remains in memory before it is
+   * garbage collected.
+   *
+   * Defaults to `5 * 60 * 1000` (5 minutes), or `Infinity` during SSR.
+   */
+  gcTime?: number;
+  /** @internal */
+  _defaulted?: boolean;
+  /**
+   * Additional payload to be stored on the mutation cache entry.
+   * Use it to pass information that can be read wherever the `mutation` is available, such as the
+   * `onError` and `onSuccess` callbacks of the `MutationCache`.
+   */
+  meta?: MutationMeta;
+  /**
+   * Controls whether this mutation runs alongside others or waits its turn.
+   * Mutations sharing the same `scope.id` run serially, in the order they were started.
+   * Without a scope, a mutation runs as soon as it is triggered.
+   */
+  scope?: MutationScope;
+}
+/**
+ * The options of a `MutationObserver`, and of the hooks built on it like `useMutation`: the
+ * {@link MutationOptions}, plus `throwOnError`.
+ */
+interface MutationObserverOptions<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationOptions<TData, TError, TVariables, TOnMutateResult> {
+  /**
+   * Whether errors should be thrown instead of setting the `error` property.
+   * If set to `true`, all errors will be thrown to the nearest error boundary.
+   * If set to a function, it will be passed the error and should return a boolean indicating whether to throw the
+   * error (`true`) or return it as state (`false`).
+   * @defaultValue false
+   */
+  throwOnError?: boolean | ((error: TError) => boolean);
+}
+/**
+ * The callbacks that can be passed to `mutate` for a single call. They run after the callbacks of
+ * the mutation options.
+ */
+interface MutateOptions<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> {
+  /**
+   * Called when the mutation of this call succeeds, after the `onSuccess` of the mutation options.
+   */
+  onSuccess?: (data: TData, variables: TVariables, onMutateResult: TOnMutateResult | undefined, context: MutationFunctionContext) => void;
+  /**
+   * Called when the mutation of this call fails, after the `onError` of the mutation options.
+   */
+  onError?: (error: TError, variables: TVariables, onMutateResult: TOnMutateResult | undefined, context: MutationFunctionContext) => void;
+  /**
+   * Called when the mutation of this call succeeds or fails, after the `onSettled` of the mutation
+   * options.
+   */
+  onSettled?: (data: TData | undefined, error: TError | null, variables: TVariables, onMutateResult: TOnMutateResult | undefined, context: MutationFunctionContext) => void;
+}
+/**
+ * The parameters of {@link MutateFunction}: `variables`, optional when `TVariables` accepts
+ * `undefined`, and the {@link MutateOptions} for that call.
+ */
+type MutateFunctionRest<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> = undefined extends TVariables ? [variables?: TVariables, options?: MutateOptions<TData, TError, TVariables, TOnMutateResult>] : [variables: TVariables, options?: MutateOptions<TData, TError, TVariables, TOnMutateResult>];
+/**
+ * The `mutate` function of a `MutationObserver`: runs the mutation with the given variables and
+ * resolves with its data.
+ */
+type MutateFunction<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> = (...rest: MutateFunctionRest<TData, TError, TVariables, TOnMutateResult>) => Promise<TData>;
+/**
+ * The properties shared by every state of a mutation result, like `data`, `error`, `variables`,
+ * `status`, the `is*` flags, `mutate`, and `reset`.
+ */
+interface MutationObserverBaseResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationState<TData, TError, TVariables, TOnMutateResult> {
+  /**
+   * The last successfully resolved data for the mutation.
+   */
+  data: TData | undefined;
+  /**
+   * The variables object passed to the `mutationFn`.
+   */
+  variables: TVariables | undefined;
+  /**
+   * The error object for the mutation, if an error was encountered.
+   * - Defaults to `null`.
+   */
+  error: TError | null;
+  /**
+   * A boolean variable derived from `status`.
+   * - `true` if the last mutation attempt resulted in an error.
+   */
+  isError: boolean;
+  /**
+   * A boolean variable derived from `status`.
+   * - `true` if the mutation is in its initial state prior to executing.
+   */
+  isIdle: boolean;
+  /**
+   * A boolean variable derived from `status`.
+   * - `true` if the mutation is currently executing.
+   */
+  isPending: boolean;
+  /**
+   * A boolean variable derived from `status`.
+   * - `true` if the last mutation attempt was successful.
+   */
+  isSuccess: boolean;
+  /**
+   * The status of the mutation.
+   * - Will be:
+   *   - `idle` initial status prior to the mutation function executing.
+   *   - `pending` if the mutation is currently executing.
+   *   - `error` if the last mutation attempt resulted in an error.
+   *   - `success` if the last mutation attempt was successful.
+   */
+  status: MutationStatus;
+  /**
+   * The mutation function you can call with variables to trigger the mutation and optionally hooks on additional callback options.
+   * @param variables - The variables object to pass to the `mutationFn`.
+   * @param options.onSuccess - This function will fire when the mutation is successful and will be passed the mutation's result.
+   * @param options.onError - This function will fire if the mutation encounters an error and will be passed the error.
+   * @param options.onSettled - This function will fire when the mutation is either successfully fetched or encounters an error and be passed either the data or error.
+   * @remarks
+   * - If you make multiple requests, `onSuccess` will fire only after the latest call you've made.
+   * - All the callback functions (`onSuccess`, `onError`, `onSettled`) are void functions, and the returned value will be ignored.
+   */
+  mutate: MutateFunction<TData, TError, TVariables, TOnMutateResult>;
+  /**
+   * A function to clean the mutation internal state (i.e., it resets the mutation to its initial state).
+   */
+  reset: () => void;
+}
+/**
+ * A mutation result in the `idle` state: the mutation hasn't run yet, or was reset.
+ */
+interface MutationObserverIdleResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationObserverBaseResult<TData, TError, TVariables, TOnMutateResult> {
+  /**
+   * `undefined`, since the mutation hasn't run.
+   */
+  data: undefined;
+  /**
+   * `undefined`, since the mutation hasn't run.
+   */
+  variables: undefined;
+  /**
+   * `null`, since the mutation hasn't failed.
+   */
+  error: null;
+  /**
+   * `false`, since the mutation hasn't failed.
+   */
+  isError: false;
+  /**
+   * `true`, since the mutation hasn't run yet or was reset.
+   */
+  isIdle: true;
+  /**
+   * `false`, since the mutation isn't running.
+   */
+  isPending: false;
+  /**
+   * `false`, since the mutation hasn't succeeded.
+   */
+  isSuccess: false;
+  /**
+   * `'idle'`, since the mutation hasn't run yet or was reset.
+   */
+  status: 'idle';
+}
+/**
+ * A mutation result in the `pending` state while the mutation runs.
+ */
+interface MutationObserverLoadingResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationObserverBaseResult<TData, TError, TVariables, TOnMutateResult> {
+  /**
+   * `undefined`, since the mutation hasn't succeeded.
+   */
+  data: undefined;
+  /**
+   * The variables passed to `mutate` for this mutation.
+   */
+  variables: TVariables;
+  /**
+   * `null`, since the mutation hasn't failed.
+   */
+  error: null;
+  /**
+   * `false`, since the mutation hasn't failed.
+   */
+  isError: false;
+  /**
+   * `false`, since the mutation has run.
+   */
+  isIdle: false;
+  /**
+   * `true`, since the mutation is running.
+   */
+  isPending: true;
+  /**
+   * `false`, since the mutation hasn't succeeded.
+   */
+  isSuccess: false;
+  /**
+   * `'pending'`, since the mutation is running.
+   */
+  status: 'pending';
+}
+/**
+ * A mutation result in the `error` state after the mutation failed.
+ */
+interface MutationObserverErrorResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationObserverBaseResult<TData, TError, TVariables, TOnMutateResult> {
+  /**
+   * `undefined`, since the mutation hasn't succeeded.
+   */
+  data: undefined;
+  /**
+   * The error the mutation failed with.
+   */
+  error: TError;
+  /**
+   * The variables passed to `mutate` for this mutation.
+   */
+  variables: TVariables;
+  /**
+   * `true`, since the mutation failed.
+   */
+  isError: true;
+  /**
+   * `false`, since the mutation has run.
+   */
+  isIdle: false;
+  /**
+   * `false`, since the mutation isn't running.
+   */
+  isPending: false;
+  /**
+   * `false`, since the mutation hasn't succeeded.
+   */
+  isSuccess: false;
+  /**
+   * `'error'`, since the mutation failed.
+   */
+  status: 'error';
+}
+/**
+ * A mutation result in the `success` state after the mutation succeeded.
+ */
+interface MutationObserverSuccessResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationObserverBaseResult<TData, TError, TVariables, TOnMutateResult> {
+  /**
+   * The data the mutation resolved with.
+   */
+  data: TData;
+  /**
+   * `null`, since the mutation hasn't failed.
+   */
+  error: null;
+  /**
+   * The variables passed to `mutate` for this mutation.
+   */
+  variables: TVariables;
+  /**
+   * `false`, since the mutation hasn't failed.
+   */
+  isError: false;
+  /**
+   * `false`, since the mutation has run.
+   */
+  isIdle: false;
+  /**
+   * `false`, since the mutation isn't running.
+   */
+  isPending: false;
+  /**
+   * `true`, since the mutation succeeded.
+   */
+  isSuccess: true;
+  /**
+   * `'success'`, since the mutation succeeded.
+   */
+  status: 'success';
+}
+/**
+ * The result of a `MutationObserver`, and of the hooks built on it like `useMutation`. Narrow it by
+ * `status` or the `is*` flags to get the type of each state.
+ */
+type MutationObserverResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> = MutationObserverIdleResult<TData, TError, TVariables, TOnMutateResult> | MutationObserverLoadingResult<TData, TError, TVariables, TOnMutateResult> | MutationObserverErrorResult<TData, TError, TVariables, TOnMutateResult> | MutationObserverSuccessResult<TData, TError, TVariables, TOnMutateResult>;
+/**
+ * The options of `new QueryClient()`: the `queryCache` and `mutationCache` to use, and the
+ * `defaultOptions` for its queries and mutations.
+ */
+interface QueryClientConfig {
+  /** The query cache this client is connected to. A new `QueryCache` is created if not provided. */
+  queryCache?: QueryCache;
+  /**
+   * The mutation cache this client is connected to. A new `MutationCache` is created if not
+   * provided.
+   */
+  mutationCache?: MutationCache;
+  /** Default options for all queries and mutations created through this client. */
+  defaultOptions?: DefaultOptions;
+}
+/**
+ * The default options of a `QueryClient`, applied to every query (`queries`), mutation
+ * (`mutations`), `hydrate`, and `dehydrate` call unless overridden.
+ */
+interface DefaultOptions<TError = DefaultError> {
+  /** Default options applied to every query, unless overridden per-query. */
+  queries?: OmitKeyof<QueryObserverOptions<unknown, TError>, 'suspense' | 'queryKey'>;
+  /** Default options applied to every mutation, unless overridden per-mutation. */
+  mutations?: MutationObserverOptions<unknown, TError, unknown, unknown>;
+  /** Default options used when hydrating queries and mutations; see {@link HydrateOptions}. */
+  hydrate?: HydrateOptions['defaultOptions'];
+  /** Default options used when dehydrating the client's caches; see {@link DehydrateOptions}. */
+  dehydrate?: DehydrateOptions;
+}
+/**
+ * Options for cancelling an in-flight fetch, e.g. via `query.cancel()`.
+ * They are carried on the {@link CancelledError} that the cancelled fetch rejects with.
+ */
+interface CancelOptions {
+  /**
+   * If `true`, the query goes back to the state it had before the fetch started, instead of getting
+   * the cancellation error.
+   */
+  revert?: boolean;
+  /**
+   * If `true`, the cancellation error isn't surfaced, e.g. because another fetch replaces the
+   * cancelled one.
+   */
+  silent?: boolean;
+}
+/**
+ * Options for writing data into the cache, e.g. via `queryClient.setQueryData()`.
+ * `updatedAt` overrides the timestamp the data is recorded with, which is what staleness is measured from;
+ * omit it to use the current time.
+ */
+interface SetDataOptions {
+  /**
+   * The timestamp to record the data with, instead of the current time. Staleness is measured from
+   * it.
+   */
+  updatedAt?: number;
+}
+/** @inline */
+type NotifyEventType = 'added' | 'removed' | 'updated' | 'observerAdded' | 'observerRemoved' | 'observerResultsUpdated' | 'observerOptionsUpdated';
+/**
+ * The base shape of the events that the query and mutation caches send to their listeners.
+ */
+interface NotifyEvent {
+  /**
+   * The kind of event, e.g. `'added'`, `'removed'`, or `'updated'`.
+   */
+  type: NotifyEventType;
+}
 type QueryObserverListener<TData, TError> = (result: QueryObserverResult<TData, TError>) => void;
 interface ObserverFetchOptions extends FetchOptions {
   throwOnError?: boolean;
@@ -548,8 +2467,8 @@ declare class Query<TQueryFnData = unknown, TError = DefaultError, TData = TQuer
    */
   cancel(options?: CancelOptions): Promise<void>;
   /**
-   * Clears the query's garbage collection timeout and silently cancels any
-   * in-flight fetch. Called by `QueryCache` when the query is removed from
+   * Silently cancels any in-flight fetch, then clears the query's garbage
+   * collection timeout. Called by `QueryCache` when the query is removed from
    * the cache.
    * @see {@link Query#cancel}
    */
@@ -652,7 +2571,7 @@ declare class Query<TQueryFnData = unknown, TError = DefaultError, TData = TQuer
    * @internal
    * @param observer - The observer to remove. When the last observer is removed, the in-flight
    * fetch is cancelled if its abort signal was consumed (otherwise only its retries are stopped),
-   * and garbage collection is scheduled.
+   * and garbage collection is scheduled if the query is still in the cache.
    */
   removeObserver(observer: QueryObserver<any, any, any, any, any>): void;
   /**
@@ -695,571 +2614,6 @@ declare class Query<TQueryFnData = unknown, TError = DefaultError, TData = TQuer
    */
   fetch(options?: QueryOptions<TQueryFnData, TError, TData, TQueryKey>, fetchOptions?: FetchOptions<TQueryFnData>): Promise<TData>;
 }
-type MutationObserverListener<TData, TError, TVariables, TOnMutateResult> = (result: MutationObserverResult<TData, TError, TVariables, TOnMutateResult>) => void;
-/**
- * Observes a single mutation and derives a `MutationObserverResult` from it.
- * A framework hook like `useMutation` creates one `MutationObserver` per hook
- * call, keeps it stable across re-renders, calls `setOptions` when the options
- * passed to the hook change, subscribes to it to re-render on updates, and
- * reads `getCurrentResult()` for the value to return. Calling `mutate()`
- * builds a new underlying `Mutation` in the `MutationCache` and executes it.
- * @example
- * ```ts
- * const observer = new MutationObserver(queryClient, {
- *   mutationFn: (variables: { title: string }) => addPost(variables),
- * })
- * ```
- */
-declare class MutationObserver<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends Subscribable<MutationObserverListener<TData, TError, TVariables, TOnMutateResult>> {
-  #private;
-  options: MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>;
-  constructor(client: QueryClient, options: MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>);
-  /**
-   * Binds the methods of the result (`mutate` and `reset`) to the observer, so they keep working when
-   * destructured from it.
-   */
-  protected bindMethods(): void;
-  /**
-   * Updates the observer's options.
-   *
-   * If the new `mutationKey` differs from the previous one (and both were
-   * defined), the observer is reset, detaching it from the mutation it was
-   * observing. Otherwise, if the currently observed mutation is still
-   * `pending`, its options are updated in place as well.
-   * @param options - The new mutation observer options. They are defaulted with {@link
-   * QueryClient#defaultMutationOptions} before being applied.
-   * @example
-   * ```ts
-   * observer.setOptions({
-   *   mutationFn: (variables: { title: string }) => addPost(variables),
-   *   onSuccess: (data) => console.log(data),
-   * })
-   * ```
-   */
-  setOptions(options: MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>): void;
-  protected onSubscribe(): void;
-  protected onUnsubscribe(): void;
-  /**
-   * Updates the observer's result when the observed mutation changes, and notifies its listeners.
-   * @internal
-   * @param action - The action that updated the observed mutation, passed on to the observer's
-   * callbacks.
-   */
-  onMutationUpdate(action: Action<TData, TError, TVariables, TOnMutateResult>): void;
-  /**
-   * Returns the observer's current result, derived from the observed
-   * mutation's state (or the default, `idle` state if no mutation has been
-   * built yet, e.g. before the first `mutate()` call or after `reset()`).
-   * @returns The observer's latest result.
-   */
-  getCurrentResult(): MutationObserverResult<TData, TError, TVariables, TOnMutateResult>;
-  /**
-   * Detaches the observer from the mutation it is currently observing (if
-   * any) and resets the observed result back to its default, `idle` state.
-   *
-   * This does not cancel an in-flight mutation; the mutation itself keeps
-   * running to completion and its own callbacks still fire, but this
-   * observer stops reflecting its state and a subsequent `mutate()` call
-   * will build a brand new mutation.
-   * @see {@link MutationObserver#mutate}
-   * @example
-   * ```ts
-   * observer.reset()
-   * ```
-   */
-  reset(): void;
-  /**
-   * Builds a new `Mutation` in the `MutationCache` using the observer's
-   * current options, detaches this observer from any previously observed
-   * mutation, attaches it to the new one, and executes it with the given
-   * variables.
-   *
-   * The optional per-call `options` (`onSuccess`/`onError`/`onSettled`) are
-   * invoked once the mutation settles, in addition to any callbacks defined
-   * on the observer's own options.
-   * @param variables - The variables passed to the `mutationFn`.
-   * @param options - Per-call `onSuccess`, `onError`, and `onSettled` callbacks.
-   * @returns A promise that resolves with the mutation's data, or rejects with its error.
-   * @example
-   * ```ts
-   * await observer.mutate(
-   *   { title: 'New post' },
-   *   { onSuccess: (data) => console.log(data) },
-   * )
-   * ```
-   */
-  mutate(variables: TVariables, options?: MutateOptions<TData, TError, TVariables, TOnMutateResult>): Promise<TData>;
-}
-/**
- * Global callbacks that fire for every mutation handled by a `MutationCache`, regardless of which
- * component or observer triggered it. They differ from the `defaultOptions` provided to a
- * `QueryClient` in two ways: `defaultOptions` can be overridden by each mutation, while these
- * callbacks are always called, and `onMutate` here does not allow returning a result.
- *
- * If a callback returns a promise, it will be awaited before the mutation continues.
- */
-interface MutationCacheConfig {
-  /** Called when any mutation in the cache encounters an error. */
-  onError?: (error: DefaultError, variables: unknown, onMutateResult: unknown, mutation: Mutation<unknown, unknown, unknown>, context: MutationFunctionContext) => Promise<unknown> | unknown;
-  /** Called when any mutation in the cache is successful. */
-  onSuccess?: (data: unknown, variables: unknown, onMutateResult: unknown, mutation: Mutation<unknown, unknown, unknown>, context: MutationFunctionContext) => Promise<unknown> | unknown;
-  /** Called before any mutation in the cache executes. */
-  onMutate?: (variables: unknown, mutation: Mutation<unknown, unknown, unknown>, context: MutationFunctionContext) => Promise<unknown> | unknown;
-  /** Called when any mutation in the cache is settled, either successfully or with an error. */
-  onSettled?: (data: unknown | undefined, error: DefaultError | null, variables: unknown, onMutateResult: unknown, mutation: Mutation<unknown, unknown, unknown>, context: MutationFunctionContext) => Promise<unknown> | unknown;
-}
-interface NotifyEventMutationAdded extends NotifyEvent {
-  type: 'added';
-  mutation: Mutation<any, any, any, any>;
-}
-interface NotifyEventMutationRemoved extends NotifyEvent {
-  type: 'removed';
-  mutation: Mutation<any, any, any, any>;
-}
-interface NotifyEventMutationObserverAdded extends NotifyEvent {
-  type: 'observerAdded';
-  mutation: Mutation<any, any, any, any>;
-  observer: MutationObserver<any, any, any>;
-}
-interface NotifyEventMutationObserverRemoved extends NotifyEvent {
-  type: 'observerRemoved';
-  mutation: Mutation<any, any, any, any>;
-  observer: MutationObserver<any, any, any>;
-}
-interface NotifyEventMutationObserverOptionsUpdated extends NotifyEvent {
-  type: 'observerOptionsUpdated';
-  mutation?: Mutation<any, any, any, any>;
-  observer: MutationObserver<any, any, any, any>;
-}
-interface NotifyEventMutationUpdated extends NotifyEvent {
-  type: 'updated';
-  mutation: Mutation<any, any, any, any>;
-  action: Action<any, any, any, any>;
-}
-/**
- * The event passed to a `MutationCache` subscriber. Fired whenever a mutation is added or removed
- * from the cache, its state is updated, or one of its observers is added, removed, or has its
- * options updated.
- */
-type MutationCacheNotifyEvent = NotifyEventMutationAdded | NotifyEventMutationRemoved | NotifyEventMutationObserverAdded | NotifyEventMutationObserverRemoved | NotifyEventMutationObserverOptionsUpdated | NotifyEventMutationUpdated;
-type MutationCacheListener = (event: MutationCacheNotifyEvent) => void;
-/**
- * The `MutationCache` is the storage for mutations.
- *
- * Normally, you will not interact with the `MutationCache` directly and instead use a
- * `QueryClient`. You can subscribe to it (inherited from `Subscribable`) to be informed of
- * safe/known updates to the cache, such as mutations being added, removed, or updated.
- * @example
- * ```ts
- * const unsubscribe = mutationCache.subscribe((event) => {
- *   console.log(event.type, event.mutation)
- * })
- * ```
- */
-declare class MutationCache extends Subscribable<MutationCacheListener> {
-  #private;
-  config: MutationCacheConfig;
-  constructor(config?: MutationCacheConfig);
-  /**
-   * Creates a mutation and adds it to the cache.
-   * @internal
-   * @param client - The client the mutation belongs to, used to default its options.
-   * @param options - The mutation options. They are defaulted with {@link
-   * QueryClient#defaultMutationOptions}.
-   * @param state - The initial state of the mutation, e.g. when restoring a dehydrated mutation.
-   * @returns The new mutation, already added to the cache.
-   */
-  build<TData, TError, TVariables, TOnMutateResult>(client: QueryClient, options: MutationOptions<TData, TError, TVariables, TOnMutateResult>, state?: MutationState<TData, TError, TVariables, TOnMutateResult>): Mutation<TData, TError, TVariables, TOnMutateResult>;
-  /**
-   * Adds a mutation to the cache.
-   * @internal
-   * @param mutation - The mutation to add. If it has a `scope`, it is queued in that scope.
-   */
-  add(mutation: Mutation<any, any, any, any>): void;
-  /**
-   * Removes a mutation from the cache.
-   * @internal
-   * @param mutation - The mutation to remove, also from its scope's queue.
-   */
-  remove(mutation: Mutation<any, any, any, any>): void;
-  /**
-   * Checks whether a mutation can run now, given the other mutations in its `scope`.
-   * @internal
-   * @param mutation - The mutation to check.
-   * @returns `true` if the mutation has no `scope`, or no other mutation in its scope is pending
-   * ahead of it.
-   */
-  canRun(mutation: Mutation<any, any, any, any>): boolean;
-  /**
-   * Continues the next paused mutation in the same `scope` after a mutation finishes.
-   * @internal
-   * @param mutation - The mutation that finished.
-   * @returns A promise that resolves once the next paused mutation in the same scope has continued,
-   * or immediately if there is none.
-   */
-  runNext(mutation: Mutation<any, any, any, any>): Promise<unknown>;
-  /**
-   * Removes all mutations from the cache.
-   * @example
-   * ```ts
-   * const mutationCache = queryClient.getMutationCache()
-   *
-   * mutationCache.clear()
-   * ```
-   */
-  clear(): void;
-  /**
-   * Returns all mutations within the cache.
-   *
-   * This is not typically needed for most applications, but can come in handy when needing more
-   * information about a mutation in rare scenarios.
-   * @returns Every mutation in the cache.
-   * @example
-   * ```ts
-   * const mutationCache = queryClient.getMutationCache()
-   *
-   * const mutations = mutationCache.getAll()
-   * ```
-   */
-  getAll(): Array<Mutation>;
-  /**
-   * A slightly more advanced method that can be used to get an existing mutation instance from
-   * the cache. If the mutation does not exist, `undefined` is returned.
-   *
-   * This is not typically needed for most applications, but can come in handy when needing more
-   * information about a mutation in rare scenarios.
-   * @param filters - The filters to match. `exact` defaults to `true`.
-   * @returns The first matching mutation, or `undefined`.
-   * @see {@link MutationCache#findAll}
-   * @example
-   * ```ts
-   * const mutationCache = queryClient.getMutationCache()
-   *
-   * const mutation = mutationCache.find({ mutationKey: ['addPost'] })
-   * ```
-   */
-  find<TData = unknown, TError = DefaultError, TVariables = any, TOnMutateResult = unknown>(filters: MutationFilters): Mutation<TData, TError, TVariables, TOnMutateResult> | undefined;
-  /**
-   * An even more advanced method that can be used to get existing mutation instances from the
-   * cache that match the given filters. If no mutations match, an empty array is returned.
-   *
-   * This is not typically needed for most applications, but can come in handy when needing more
-   * information about mutations in rare scenarios.
-   * @param filters - The filters to match. Without filters, every mutation is returned.
-   * @returns The matching mutations.
-   * @see {@link MutationCache#find}
-   * @example
-   * ```ts
-   * const mutationCache = queryClient.getMutationCache()
-   *
-   * const mutations = mutationCache.findAll({ mutationKey: ['addPost'] })
-   * ```
-   */
-  findAll(filters?: MutationFilters): Array<Mutation>;
-  /**
-   * Notifies every cache listener of an event, in one batch.
-   * @internal
-   * @param event - The event passed to every listener.
-   */
-  notify(event: MutationCacheNotifyEvent): void;
-  /**
-   * Continues every paused mutation, e.g. when the app comes back online.
-   * @internal
-   * @returns A promise that resolves once every paused mutation has continued and settled.
-   */
-  resumePausedMutations(): Promise<unknown>;
-}
-interface MutationConfig<TData, TError, TVariables, TOnMutateResult> {
-  client: QueryClient;
-  mutationId: number;
-  mutationCache: MutationCache;
-  options: MutationOptions<TData, TError, TVariables, TOnMutateResult>;
-  state?: MutationState<TData, TError, TVariables, TOnMutateResult>;
-}
-/**
- * The raw state stored on a `Mutation` instance. This is the underlying state
- * that observer results (e.g. `MutationObserverResult`) are derived from.
- */
-interface MutationState<TData = unknown, TError = DefaultError, TVariables = unknown, TOnMutateResult = unknown> {
-  /**
-   * The value returned by `onMutate`, if defined. Passed to `onSuccess`,
-   * `onError` and `onSettled` as the mutation's context.
-   */
-  context: TOnMutateResult | undefined;
-  /**
-   * The last successfully resolved data for the mutation.
-   */
-  data: TData | undefined;
-  /**
-   * The error object for the mutation, if the last attempt resulted in an error.
-   * - Defaults to `null`.
-   */
-  error: TError | null;
-  /**
-   * The number of times the mutation function has failed for the current attempt.
-   */
-  failureCount: number;
-  /**
-   * The reason the current attempt failed, as reported by the retryer.
-   */
-  failureReason: TError | null;
-  /**
-   * Whether the mutation is currently paused (see network mode), or is
-   * waiting for another mutation with the same `scope` to finish.
-   */
-  isPaused: boolean;
-  /**
-   * The status of the mutation.
-   */
-  status: MutationStatus;
-  /**
-   * The variables the mutation was last called with.
-   */
-  variables: TVariables | undefined;
-  /**
-   * The timestamp for when the mutation was submitted.
-   */
-  submittedAt: number;
-}
-interface FailedAction<TError> {
-  type: 'failed';
-  failureCount: number;
-  error: TError | null;
-}
-interface PendingAction<TVariables, TOnMutateResult> {
-  type: 'pending';
-  isPaused: boolean;
-  variables?: TVariables;
-  context?: TOnMutateResult;
-}
-interface SuccessAction<TData> {
-  type: 'success';
-  data: TData;
-}
-interface ErrorAction<TError> {
-  type: 'error';
-  error: TError;
-}
-interface PauseAction {
-  type: 'pause';
-}
-interface ContinueAction {
-  type: 'continue';
-}
-/**
- * The actions a mutation dispatches to update its state, e.g. when it starts, fails, pauses, or
- * succeeds.
- */
-type Action<TData, TError, TVariables, TOnMutateResult> = ContinueAction | ErrorAction<TError> | FailedAction<TError> | PendingAction<TVariables, TOnMutateResult> | PauseAction | SuccessAction<TData>;
-/**
- * Represents a single mutation attempt. A `Mutation` holds the mutation's
- * options, state (data/error/status), and the `MutationObserver`s currently
- * subscribed to it.
- *
- * Instances are created and managed internally by `MutationCache`; application
- * code typically interacts with mutations indirectly through `QueryClient` or
- * a framework hook like `useMutation`. Direct access to a `Mutation` instance
- * is possible via `mutationCache.find()`/`getAll()` for inspecting cache state.
- * @example
- * ```ts
- * const mutationCache = queryClient.getMutationCache()
- *
- * const mutation = mutationCache.find({ mutationKey: ['addPost'] })
- * ```
- */
-declare class Mutation<TData = unknown, TError = DefaultError, TVariables = unknown, TOnMutateResult = unknown> extends Removable {
-  #private;
-  state: MutationState<TData, TError, TVariables, TOnMutateResult>;
-  options: MutationOptions<TData, TError, TVariables, TOnMutateResult>;
-  readonly mutationId: number;
-  constructor(config: MutationConfig<TData, TError, TVariables, TOnMutateResult>);
-  /**
-   * Replaces the mutation's options and applies their `gcTime`.
-   * @internal
-   * @param options - The new mutation options.
-   */
-  setOptions(options: MutationOptions<TData, TError, TVariables, TOnMutateResult>): void;
-  /**
-   * The `meta` object passed in the mutation's options, if any.
-   * @returns The mutation's `meta`, or `undefined` if none was set.
-   */
-  get meta(): MutationMeta | undefined;
-  /**
-   * Subscribes an observer to the mutation and stops its garbage collection.
-   * @internal
-   * @param observer - The observer to add. Adding an observer that is already subscribed does
-   * nothing.
-   */
-  addObserver(observer: MutationObserver<any, any, any, any>): void;
-  /**
-   * Unsubscribes an observer from the mutation.
-   * @internal
-   * @param observer - The observer to remove. Garbage collection is scheduled afterwards.
-   */
-  removeObserver(observer: MutationObserver<any, any, any, any>): void;
-  protected optionalRemove(): void;
-  /**
-   * Resumes a mutation that is currently paused or was restored from a
-   * dehydrated, still-`pending` state.
-   *
-   * - If this mutation has an active retryer (it paused mid-attempt, e.g. due
-   *   to the network mode or scope-based queuing), its retryer is resumed.
-   * - Otherwise, if the mutation's status is still `pending` (e.g. it was
-   *   dehydrated while an attempt was in flight and never got a retryer in
-   *   this instance), `execute` is called again with the last known variables.
-   * - Otherwise the mutation has already settled and this resolves immediately
-   *   without running anything again.
-   * @returns A promise that settles with the resumed mutation: it rejects if the mutation fails.
-   * It resolves immediately if the mutation has already settled.
-   * @see {@link Mutation#execute}
-   * @example
-   * ```ts
-   * // typically driven by reconnect handling, e.g. queryClient.resumePausedMutations()
-   * const mutation = mutationCache.find({ mutationKey: ['addPost'] })
-   * await mutation?.continue()
-   * ```
-   */
-  continue(): Promise<unknown>;
-  /**
-   * Runs the mutation function for the given variables through a retryer, and
-   * drives the mutation's state and lifecycle callbacks through to settlement.
-   *
-   * If this mutation's state is already `pending` when `execute` is called
-   * (i.e. it was restored, still in-flight, from a dehydrated state), the
-   * `onMutate` step is skipped and a `continue` action is dispatched to
-   * unpause it; otherwise a `pending` action is dispatched first, then the
-   * mutation cache's `onMutate` and the mutation's own `onMutate` option are
-   * awaited in that order, and the resulting context is stored.
-   *
-   * The mutation function is then run (subject to `retry`/`retryDelay`/
-   * `networkMode`, and to the mutation cache's scope-based serialization).
-   * On success, the cache's `onSuccess`/`onSettled` callbacks run before the
-   * mutation's own `onSuccess`/`onSettled` options, a `success` action is
-   * dispatched, and the resolved data is returned. On failure, the same
-   * cache-then-option ordering is used for `onError`/`onSettled`, but each of
-   * those four callbacks is individually caught so that a throwing callback
-   * cannot mask the original error; an `error` action is then dispatched and
-   * the original error is re-thrown.
-   * @param variables - The variables passed to the `mutationFn`.
-   * @returns A promise that resolves with the mutation's data, or rejects with its error.
-   * @see {@link Mutation#continue}
-   * @example
-   * ```ts
-   * // Called internally by `MutationObserver.mutate` and `Mutation.continue` —
-   * // applications normally trigger mutations through those, not this method.
-   * const data = await mutation.execute(variables)
-   * ```
-   */
-  execute(variables: TVariables): Promise<TData>;
-}
-type DropLast<T extends ReadonlyArray<unknown>> = T extends readonly [...infer R, unknown] ? readonly [...R] : never;
-type TuplePrefixes<T extends ReadonlyArray<unknown>> = T extends readonly [] ? readonly [] : TuplePrefixes<DropLast<T>> | T;
-/**
- * Filters used to select queries, for example in `queryClient.getQueriesData` or `queryClient.invalidateQueries`.
- * All provided filters must match; filters that are left unspecified are ignored.
- */
-interface QueryFilters<TQueryKey extends QueryKey = QueryKey> {
-  /**
-   * Filter to active queries, inactive queries or all queries
-   * @defaultValue 'all'
-   */
-  type?: QueryTypeFilter;
-  /**
-   * Match query key exactly
-   */
-  exact?: boolean;
-  /**
-   * Include queries matching this predicate function
-   */
-  predicate?: (query: Query) => boolean;
-  /**
-   * Include queries matching this query key
-   */
-  queryKey?: TQueryKey | TuplePrefixes<TQueryKey>;
-  /**
-   * Include or exclude stale queries
-   */
-  stale?: boolean;
-  /**
-   * Include queries matching their fetchStatus
-   */
-  fetchStatus?: FetchStatus;
-}
-/**
- * Filters used to select mutations, for example in `mutationCache.findAll` or `queryClient.isMutating`.
- * All provided filters must match; filters that are left unspecified are ignored.
- */
-interface MutationFilters<TData = unknown, TError = DefaultError, TVariables = unknown, TOnMutateResult = unknown> {
-  /**
-   * Match mutation key exactly
-   */
-  exact?: boolean;
-  /**
-   * Include mutations matching this predicate function
-   */
-  predicate?: (mutation: Mutation<TData, TError, TVariables, TOnMutateResult>) => boolean;
-  /**
-   * Include mutations matching this mutation key
-   */
-  mutationKey?: TuplePrefixes<MutationKey>;
-  /**
-   * Filter by mutation status
-   */
-  status?: MutationStatus;
-}
-/**
- * Either a plain value of type `TOutput`, or a function that receives `TInput` and returns `TOutput`.
- * Used for example by `setQueryData`-style updaters, which accept either the new data directly or a
- * function that computes it from the previous data. See {@link functionalUpdate}.
- * @example
- * ```ts
- * queryClient.setQueryData(['posts'], newPosts)
- *
- * // Or, using an updater function that receives the current data:
- * queryClient.setQueryData(['posts'], (oldPosts) =>
- *   oldPosts ? [...oldPosts, newPost] : oldPosts,
- * )
- * ```
- */
-type Updater<TInput, TOutput> = TOutput | ((input: TInput) => TOutput);
-/**
- * Which queries a filter matches: all of them, only active ones (with enabled observers), or only
- * inactive ones.
- */
-type QueryTypeFilter = 'all' | 'active' | 'inactive';
-/**
- * Intended to be passed as a query's `placeholderData` option, for example
- * `placeholderData: keepPreviousData`. Instead of resetting the query's data to `undefined` while a new
- * query key is fetching, it keeps displaying the previously fetched data until the new data arrives.
- * @param previousData - The data of the previous query key, passed by the observer.
- * @returns The previous data, unchanged.
- * @example
- * ```ts
- * new QueryObserver(queryClient, {
- *   queryKey: ['posts', page],
- *   queryFn: () => fetchPosts(page),
- *   placeholderData: keepPreviousData,
- * })
- * ```
- */
-declare function keepPreviousData<T>(previousData: T | undefined): T | undefined;
-/**
- * Sentinel value that can be passed as a query's `queryFn` to conditionally disable the query (equivalent
- * to `enabled: false`) while preserving full type inference for the query's data. Unlike `enabled: false`,
- * a query disabled via `skipToken` cannot be triggered with `refetch`.
- * @example
- * ```ts
- * new QueryObserver(queryClient, {
- *   queryKey: ['post', postId],
- *   queryFn: postId != null ? () => fetchPost(postId) : skipToken,
- * })
- * ```
- */
-declare const skipToken: unique symbol;
-/**
- * The type of the {@link skipToken} sentinel value.
- */
-type SkipToken = typeof skipToken;
 /**
  * Global callbacks that fire for every query handled by a `QueryCache`, regardless of which
  * component or observer triggered it. Unlike `QueryClient`'s `defaultOptions`, which a query can
@@ -1774,20 +3128,24 @@ declare class QueryClient {
    * Asynchronous method to fetch and cache an infinite query, resolving with an
    * {@link InfiniteData} object or throwing with the error.
    *
-   * Behaves like {@link QueryClient#query}, accepting the same options (minus
-   * `initialPageParam`), plus the required `initialPageParam`, and an optional `pages` /
-   * `getNextPageParam` pair used to refetch a fixed number of pages from the start.
+   * Requires `initialPageParam` and `getNextPageParam`. Use `pages` to specify how many
+   * pages to fetch. If you omit `pages`, the client fetches up to the number of cached
+   * pages, or one page if the cache has no pages.
    *
    * This method replaces the deprecated `fetchInfiniteQuery`, and — combined with
    * `{ staleTime: 'static' }` — the deprecated `ensureInfiniteQueryData`.
-   * @param options - The infinite query options, including the `queryKey`, the `queryFn`, and the
-   * `initialPageParam`.
+   * @param options - The query to fetch and the options that control which pages to fetch.
    * @returns A promise that resolves to the {@link InfiniteData}, or to the result of `select` if
    * provided. It rejects with the error from the fetch or from `select`.
    * @example
    * ```ts
    * try {
-   *   const data = await queryClient.infiniteQuery({ queryKey, queryFn, initialPageParam: 0 })
+   *   const data = await queryClient.infiniteQuery({
+   *     queryKey,
+   *     queryFn,
+   *     initialPageParam: 0,
+   *     getNextPageParam: (lastPage) => lastPage.nextCursor,
+   *   })
    *   console.log(data.pages)
    * } catch (error) {
    *   console.log(error)
@@ -1797,8 +3155,7 @@ declare class QueryClient {
   infiniteQuery<TQueryFnData, TError = DefaultError, TData = InfiniteData<TQueryFnData>, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown>(options: InfiniteQueryExecuteOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>): Promise<Array<TData> extends Array<InfiniteData<TQueryFnData>> ? InfiniteData<TQueryFnData, TPageParam> : TData>;
   /**
    * Fetches and caches an infinite query, or returns its cached data if it isn't stale.
-   * @param options - The infinite query options, including the `queryKey`, the `queryFn`, and the
-   * `initialPageParam`.
+   * @param options - The infinite query options, including `initialPageParam` and `getNextPageParam`.
    * @returns A promise that resolves to the cached or fetched {@link InfiniteData}, or rejects with
    * the fetch error.
    * @deprecated Use queryClient.infiniteQuery(options) instead. This method will be removed in the next major version.
@@ -1807,8 +3164,7 @@ declare class QueryClient {
   /**
    * Fetches and caches an infinite query like {@link QueryClient#fetchInfiniteQuery}, but ignores
    * the result and any error.
-   * @param options - The infinite query options, including the `queryKey`, the `queryFn`, and the
-   * `initialPageParam`.
+   * @param options - The infinite query options, including `initialPageParam` and `getNextPageParam`.
    * @returns A promise that resolves once the fetch settles. It never rejects.
    * @deprecated Use queryClient.infiniteQuery(options) instead. You can swallow errors with `.catch(noop)`. This method will be removed in the next major version.
    */
@@ -1816,8 +3172,7 @@ declare class QueryClient {
   /**
    * Returns the cached data of an infinite query, or fetches it if there is none. With
    * `revalidateIfStale`, stale cached data is also refetched in the background.
-   * @param options - The infinite query options. If the query has no cached data yet, it is fetched
-   * with these options.
+   * @param options - The infinite query options, including `initialPageParam` and `getNextPageParam`.
    * @returns A promise that resolves to the cached {@link InfiniteData}, or to the fetched data if
    * nothing was cached yet.
    * @deprecated Use queryClient.infiniteQuery({ ...options, staleTime: 'static' }) instead. This method will be removed in the next major version.
@@ -1970,6 +3325,8 @@ declare class QueryClient {
   defaultMutationOptions<T extends MutationOptions<any, any, any, any>>(options?: T): T;
   /**
    * Clears both the query cache and the mutation cache this client is connected to.
+   * This clears their garbage collection timers and cancels in-flight query fetches.
+   * Running mutations continue to execute.
    * @example
    * ```ts
    * import { QueryClient } from '@tanstack/query-core'
@@ -1980,1816 +3337,471 @@ declare class QueryClient {
    */
   clear(): void;
 }
-/** @inline */
-type RetryValue<TError> = boolean | number | ShouldRetryFunction<TError>;
-/** @inline */
-type ShouldRetryFunction<TError = DefaultError> = (failureCount: number, error: TError) => boolean;
-/** @inline */
-type RetryDelayValue<TError> = number | RetryDelayFunction<TError>;
-/** @inline */
-type RetryDelayFunction<TError = DefaultError> = (failureCount: number, error: TError) => number;
+type MutationObserverListener<TData, TError, TVariables, TOnMutateResult> = (result: MutationObserverResult<TData, TError, TVariables, TOnMutateResult>) => void;
 /**
- * Excludes `undefined` from `T`. Used where a value must be defined, such as the data type that a
- * defined `initialData` resolves to.
- */
-type NonUndefinedGuard<T> = T extends undefined ? never : T;
-/**
- * Like `Omit`, but by default (`'strictly'`) `TKey` must be a key of `TObject`, so omitting a key
- * that doesn't exist is a type error. Pass `'safely'` to allow other keys too.
- */
-type OmitKeyof<TObject, TKey extends (TStrictly extends 'safely' ? keyof TObject | (string & Record<never, never>) | (number & Record<never, never>) | (symbol & Record<never, never>) : keyof TObject), TStrictly extends 'strictly' | 'safely' = 'strictly'> = Omit<TObject, TKey>;
-/**
- * Replaces the types of the properties of `TTargetA` that also exist in `TTargetB` with their types
- * in `TTargetB`. Properties that only exist in `TTargetB` are not added.
- */
-type Override<TTargetA, TTargetB> = { [AKey in keyof TTargetA]: AKey extends keyof TTargetB ? TTargetB[AKey] : TTargetA[AKey]; };
-/**
- * The interface to augment via declaration merging to override Query's default types repository-wide.
- * Each field it declares replaces the default of the matching type: `defaultError` for {@link DefaultError},
- * `queryKey` for {@link QueryKey}, `mutationKey` for {@link MutationKey}, `queryMeta` for {@link QueryMeta} and
- * `mutationMeta` for {@link MutationMeta}. Leave a field out to keep that type's default.
- * Augment the module you install — `@tanstack/react-query`, `@tanstack/vue-query`,
- * `@tanstack/solid-query`, `@tanstack/svelte-query`, `@tanstack/preact-query`,
- * `@tanstack/angular-query-experimental` or `@tanstack/lit-query`. Augmenting `@tanstack/query-core`
- * works too and covers every adapter at once.
+ * Observes a single mutation and derives a `MutationObserverResult` from it.
+ * A framework hook like `useMutation` creates one `MutationObserver` per hook
+ * call, keeps it stable across re-renders, calls `setOptions` when the options
+ * passed to the hook change, subscribes to it to re-render on updates, and
+ * reads `getCurrentResult()` for the value to return. Calling `mutate()`
+ * builds a new underlying `Mutation` in the `MutationCache` and executes it.
  * @example
  * ```ts
- * // Use the module you installed — here, the React adapter.
- * declare module '@tanstack/react-query' {
- *   interface Register {
- *     defaultError: AxiosError
- *   }
- * }
+ * const observer = new MutationObserver(queryClient, {
+ *   mutationFn: (variables: { title: string }) => addPost(variables),
+ * })
  * ```
  */
-interface Register {}
-/**
- * The error type used wherever an error is not given an explicit type parameter.
- * Defaults to `Error`; declare `defaultError` on {@link Register} to change it everywhere at once.
- */
-type DefaultError = Register extends {
-  defaultError: infer TError;
-} ? TError : Error;
-/**
- * The type of a query key — the serializable array that identifies a query in the cache.
- * Defaults to `ReadonlyArray<unknown>`; declare `queryKey` on {@link Register} to narrow it repository-wide.
- */
-type QueryKey = Register extends {
-  queryKey: infer TQueryKey;
-} ? TQueryKey extends ReadonlyArray<unknown> ? TQueryKey : TQueryKey extends Array<unknown> ? TQueryKey : ReadonlyArray<unknown> : ReadonlyArray<unknown>;
-declare const dataTagSymbol: unique symbol;
-/**
- * The type of the `dataTagSymbol` key, under which a {@link DataTag} stores its data type.
- */
-type dataTagSymbol = typeof dataTagSymbol;
-declare const dataTagErrorSymbol: unique symbol;
-/**
- * The type of the `dataTagErrorSymbol` key, under which a {@link DataTag} stores its error type.
- */
-type dataTagErrorSymbol = typeof dataTagErrorSymbol;
-declare const unsetMarker: unique symbol;
-/**
- * The type of `unsetMarker`, the default error type of a {@link DataTag}. It marks that no error
- * type was tagged.
- */
-type UnsetMarker = typeof unsetMarker;
-/**
- * Matches any type that has been tagged with {@link DataTag}, whatever its data and error types.
- */
-type AnyDataTag = {
+declare class MutationObserver<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends Subscribable<MutationObserverListener<TData, TError, TVariables, TOnMutateResult>> {
+  #private;
+  options: MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>;
+  constructor(client: QueryClient, options: MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>);
   /**
-   * The data type the key was tagged with.
+   * Binds the methods of the result (`mutate` and `reset`) to the observer, so they keep working when
+   * destructured from it.
    */
-  [dataTagSymbol]: any;
+  protected bindMethods(): void;
   /**
-   * The error type the key was tagged with.
+   * Updates the observer's options.
+   *
+   * If the new `mutationKey` differs from the previous one (and both were
+   * defined), the observer is reset, detaching it from the mutation it was
+   * observing. Otherwise, if the currently observed mutation is still
+   * `pending`, its options are updated in place as well.
+   * @param options - The new mutation observer options. They are defaulted with {@link
+   * QueryClient#defaultMutationOptions} before being applied.
+   * @example
+   * ```ts
+   * observer.setOptions({
+   *   mutationFn: (variables: { title: string }) => addPost(variables),
+   *   onSuccess: (data) => console.log(data),
+   * })
+   * ```
    */
-  [dataTagErrorSymbol]: any;
-};
-/**
- * Tags `TType` (usually a query key) with a data type and an optional error type, so that APIs that
- * receive it, like `queryClient.getQueryData`, can infer them. A type that is already tagged is
- * returned as is.
- */
-type DataTag<TType, TValue, TError = UnsetMarker> = TType extends AnyDataTag ? TType : TType & {
-  [dataTagSymbol]: TValue;
-  [dataTagErrorSymbol]: TError;
-};
-/**
- * An object whose `queryKey` is tagged with {@link DataTag}, like the options returned by
- * `queryOptions`.
- */
-type QueryKeyWithDataTag<TQueryKey extends QueryKey = QueryKey, TQueryFnData = unknown, TError = DefaultError> = {
+  setOptions(options: MutationObserverOptions<TData, TError, TVariables, TOnMutateResult>): void;
+  protected onSubscribe(): void;
+  protected onUnsubscribe(): void;
   /**
-   * The query key, tagged with the query's data and error types.
+   * Updates the observer's result when the observed mutation changes, and notifies its listeners.
+   * @internal
+   * @param action - The action that updated the observed mutation, passed on to the observer's
+   * callbacks.
    */
-  queryKey: DataTag<TQueryKey, TQueryFnData, TError>;
-};
+  onMutationUpdate(action: Action<TData, TError, TVariables, TOnMutateResult>): void;
+  /**
+   * Returns the observer's current result, derived from the observed
+   * mutation's state (or the default, `idle` state if no mutation has been
+   * built yet, e.g. before the first `mutate()` call or after `reset()`).
+   * @returns The observer's latest result.
+   */
+  getCurrentResult(): MutationObserverResult<TData, TError, TVariables, TOnMutateResult>;
+  /**
+   * Detaches the observer from the mutation it is currently observing (if
+   * any) and resets the observed result back to its default, `idle` state.
+   *
+   * This does not cancel an in-flight mutation; the mutation itself keeps
+   * running to completion and its own callbacks still fire, but this
+   * observer stops reflecting its state and a subsequent `mutate()` call
+   * will build a brand new mutation.
+   * @see {@link MutationObserver#mutate}
+   * @example
+   * ```ts
+   * observer.reset()
+   * ```
+   */
+  reset(): void;
+  /**
+   * Builds a new `Mutation` in the `MutationCache` using the observer's
+   * current options, detaches this observer from any previously observed
+   * mutation, attaches it to the new one, and executes it with the given
+   * variables.
+   *
+   * The optional per-call `options` (`onSuccess`/`onError`/`onSettled`) are
+   * invoked once the mutation settles, in addition to any callbacks defined
+   * on the observer's own options.
+   * @param variables - The variables passed to the `mutationFn`.
+   * @param options - Per-call `onSuccess`, `onError`, and `onSettled` callbacks.
+   * @returns A promise that resolves with the mutation's data, or rejects with its error.
+   * @example
+   * ```ts
+   * await observer.mutate(
+   *   { title: 'New post' },
+   *   { onSuccess: (data) => console.log(data) },
+   * )
+   * ```
+   */
+  mutate(variables: TVariables, options?: MutateOptions<TData, TError, TVariables, TOnMutateResult>): Promise<TData>;
+}
 /**
- * The data type tagged on a query key by {@link DataTag}, or `TQueryFnData` if the key is not
- * tagged.
+ * Global callbacks that fire for every mutation handled by a `MutationCache`, regardless of which
+ * component or observer triggered it. They differ from the `defaultOptions` provided to a
+ * `QueryClient` in two ways: `defaultOptions` can be overridden by each mutation, while these
+ * callbacks are always called, and `onMutate` here does not allow returning a result.
+ *
+ * If a callback returns a promise, it will be awaited before the mutation continues.
  */
-type InferDataFromTag<TQueryFnData, TTaggedQueryKey extends QueryKey> = TTaggedQueryKey extends DataTag<unknown, infer TaggedValue, unknown> ? TaggedValue : TQueryFnData;
+interface MutationCacheConfig {
+  /** Called when any mutation in the cache encounters an error. */
+  onError?: (error: DefaultError, variables: unknown, onMutateResult: unknown, mutation: Mutation<unknown, unknown, unknown>, context: MutationFunctionContext) => Promise<unknown> | unknown;
+  /** Called when any mutation in the cache is successful. */
+  onSuccess?: (data: unknown, variables: unknown, onMutateResult: unknown, mutation: Mutation<unknown, unknown, unknown>, context: MutationFunctionContext) => Promise<unknown> | unknown;
+  /** Called before any mutation in the cache executes. */
+  onMutate?: (variables: unknown, mutation: Mutation<unknown, unknown, unknown>, context: MutationFunctionContext) => Promise<unknown> | unknown;
+  /** Called when any mutation in the cache is settled, either successfully or with an error. */
+  onSettled?: (data: unknown | undefined, error: DefaultError | null, variables: unknown, onMutateResult: unknown, mutation: Mutation<unknown, unknown, unknown>, context: MutationFunctionContext) => Promise<unknown> | unknown;
+}
+interface NotifyEventMutationAdded extends NotifyEvent {
+  type: 'added';
+  mutation: Mutation<any, any, any, any>;
+}
+interface NotifyEventMutationRemoved extends NotifyEvent {
+  type: 'removed';
+  mutation: Mutation<any, any, any, any>;
+}
+interface NotifyEventMutationObserverAdded extends NotifyEvent {
+  type: 'observerAdded';
+  mutation: Mutation<any, any, any, any>;
+  observer: MutationObserver<any, any, any>;
+}
+interface NotifyEventMutationObserverRemoved extends NotifyEvent {
+  type: 'observerRemoved';
+  mutation: Mutation<any, any, any, any>;
+  observer: MutationObserver<any, any, any>;
+}
+interface NotifyEventMutationObserverOptionsUpdated extends NotifyEvent {
+  type: 'observerOptionsUpdated';
+  mutation?: Mutation<any, any, any, any>;
+  observer: MutationObserver<any, any, any, any>;
+}
+interface NotifyEventMutationUpdated extends NotifyEvent {
+  type: 'updated';
+  mutation: Mutation<any, any, any, any>;
+  action: Action<any, any, any, any>;
+}
 /**
- * The error type tagged on a query key by {@link DataTag}, or `TError` if the key is not tagged or
- * was tagged without an error type.
+ * The event passed to a `MutationCache` subscriber. Fired whenever a mutation is added or removed
+ * from the cache, its state is updated, or one of its observers is added, removed, or has its
+ * options updated.
  */
-type InferErrorFromTag<TError, TTaggedQueryKey extends QueryKey> = TTaggedQueryKey extends DataTag<unknown, unknown, infer TaggedError> ? TaggedError extends UnsetMarker ? TError : TaggedError : TError;
-/** @inline */
-type QueryFunction<T = unknown, TQueryKey extends QueryKey = QueryKey, TPageParam = never> = (context: QueryFunctionContext<TQueryKey, TPageParam>) => T | Promise<T>;
-/** @inline */
-type StaleTime = number | 'static';
-/** @inline */
-type StaleTimeFunction<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey> = StaleTime | ((query: Query<TQueryFnData, TError, TData, TQueryKey>) => StaleTime);
-/** @inline */
-type QueryBooleanOption<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey> = boolean | ((query: Query<TQueryFnData, TError, TData, TQueryKey>) => boolean);
-/** @inline */
-type QueryPersister<T = unknown, TQueryKey extends QueryKey = QueryKey, TPageParam = never> = [TPageParam] extends [never] ? (queryFn: QueryFunction<T, TQueryKey, never>, context: QueryFunctionContext<TQueryKey>, query: Query) => T | Promise<T> : (queryFn: QueryFunction<T, TQueryKey, TPageParam>, context: QueryFunctionContext<TQueryKey>, query: Query) => T | Promise<T>;
+type MutationCacheNotifyEvent = NotifyEventMutationAdded | NotifyEventMutationRemoved | NotifyEventMutationObserverAdded | NotifyEventMutationObserverRemoved | NotifyEventMutationObserverOptionsUpdated | NotifyEventMutationUpdated;
+type MutationCacheListener = (event: MutationCacheNotifyEvent) => void;
 /**
- * The object passed to `queryFn`: the `QueryClient`, the `queryKey`, an `AbortSignal` that aborts
- * when the query is cancelled, the query's `meta`, and for infinite queries the `pageParam` of the
- * page being fetched.
+ * The `MutationCache` is the storage for mutations.
+ *
+ * Normally, you will not interact with the `MutationCache` directly and instead use a
+ * `QueryClient`. You can subscribe to it (inherited from `Subscribable`) to be informed of
+ * safe/known updates to the cache, such as mutations being added, removed, or updated.
+ * @example
+ * ```ts
+ * const unsubscribe = mutationCache.subscribe((event) => {
+ *   console.log(event.type, event.mutation)
+ * })
+ * ```
  */
-type QueryFunctionContext<TQueryKey extends QueryKey = QueryKey, TPageParam = never> = [TPageParam] extends [never] ? {
+declare class MutationCache extends Subscribable<MutationCacheListener> {
+  #private;
+  config: MutationCacheConfig;
+  constructor(config?: MutationCacheConfig);
+  /**
+   * Creates a mutation and adds it to the cache.
+   * @internal
+   * @param client - The client the mutation belongs to, used to default its options.
+   * @param options - The mutation options. They are defaulted with {@link
+   * QueryClient#defaultMutationOptions}.
+   * @param state - The initial state of the mutation, e.g. when restoring a dehydrated mutation.
+   * @returns The new mutation, already added to the cache.
+   */
+  build<TData, TError, TVariables, TOnMutateResult>(client: QueryClient, options: MutationOptions<TData, TError, TVariables, TOnMutateResult>, state?: MutationState<TData, TError, TVariables, TOnMutateResult>): Mutation<TData, TError, TVariables, TOnMutateResult>;
+  /**
+   * Adds a mutation to the cache.
+   * @internal
+   * @param mutation - The mutation to add. If it has a `scope`, it is queued in that scope.
+   */
+  add(mutation: Mutation<any, any, any, any>): void;
+  /**
+   * Removes a mutation from the cache and clears its garbage collection timer.
+   * @internal
+   * @param mutation - The mutation to remove, also from its scope's queue.
+   */
+  remove(mutation: Mutation<any, any, any, any>): void;
+  /**
+   * Checks whether this cache still holds the given mutation.
+   * @internal
+   * @param mutation - The mutation to check.
+   * @returns Whether the mutation is in the cache.
+   */
+  has(mutation: Mutation<any, any, any, any>): boolean;
+  /**
+   * Checks whether a mutation can run now, given the other mutations in its `scope`.
+   * @internal
+   * @param mutation - The mutation to check.
+   * @returns `true` if the mutation has no `scope`, or no other mutation in its scope is pending
+   * ahead of it.
+   */
+  canRun(mutation: Mutation<any, any, any, any>): boolean;
+  /**
+   * Continues the next paused mutation in the same `scope` after a mutation finishes.
+   * @internal
+   * @param mutation - The mutation that finished.
+   * @returns A promise that resolves once the next paused mutation in the same scope has continued,
+   * or immediately if there is none.
+   */
+  runNext(mutation: Mutation<any, any, any, any>): Promise<unknown>;
+  /**
+   * Removes all mutations and clears their garbage collection timers.
+   * Mutations that are already running continue to execute.
+   * @example
+   * ```ts
+   * const mutationCache = queryClient.getMutationCache()
+   *
+   * mutationCache.clear()
+   * ```
+   */
+  clear(): void;
+  /**
+   * Returns all mutations within the cache.
+   *
+   * This is not typically needed for most applications, but can come in handy when needing more
+   * information about a mutation in rare scenarios.
+   * @returns Every mutation in the cache.
+   * @example
+   * ```ts
+   * const mutationCache = queryClient.getMutationCache()
+   *
+   * const mutations = mutationCache.getAll()
+   * ```
+   */
+  getAll(): Array<Mutation>;
+  /**
+   * A slightly more advanced method that can be used to get an existing mutation instance from
+   * the cache. If the mutation does not exist, `undefined` is returned.
+   *
+   * This is not typically needed for most applications, but can come in handy when needing more
+   * information about a mutation in rare scenarios.
+   * @param filters - The filters to match. `exact` defaults to `true`.
+   * @returns The first matching mutation, or `undefined`.
+   * @see {@link MutationCache#findAll}
+   * @example
+   * ```ts
+   * const mutationCache = queryClient.getMutationCache()
+   *
+   * const mutation = mutationCache.find({ mutationKey: ['addPost'] })
+   * ```
+   */
+  find<TData = unknown, TError = DefaultError, TVariables = any, TOnMutateResult = unknown>(filters: MutationFilters): Mutation<TData, TError, TVariables, TOnMutateResult> | undefined;
+  /**
+   * An even more advanced method that can be used to get existing mutation instances from the
+   * cache that match the given filters. If no mutations match, an empty array is returned.
+   *
+   * This is not typically needed for most applications, but can come in handy when needing more
+   * information about mutations in rare scenarios.
+   * @param filters - The filters to match. Without filters, every mutation is returned.
+   * @returns The matching mutations.
+   * @see {@link MutationCache#find}
+   * @example
+   * ```ts
+   * const mutationCache = queryClient.getMutationCache()
+   *
+   * const mutations = mutationCache.findAll({ mutationKey: ['addPost'] })
+   * ```
+   */
+  findAll(filters?: MutationFilters): Array<Mutation>;
+  /**
+   * Notifies every cache listener of an event, in one batch.
+   * @internal
+   * @param event - The event passed to every listener.
+   */
+  notify(event: MutationCacheNotifyEvent): void;
+  /**
+   * Continues every paused mutation, e.g. when the app comes back online.
+   * @internal
+   * @returns A promise that resolves once every paused mutation has continued and settled.
+   */
+  resumePausedMutations(): Promise<unknown>;
+}
+interface MutationConfig<TData, TError, TVariables, TOnMutateResult> {
   client: QueryClient;
-  queryKey: TQueryKey;
-  signal: AbortSignal;
-  meta: QueryMeta | undefined;
-  pageParam?: unknown;
-  /**
-   * @deprecated
-   * if you want access to the direction, you can add it to the pageParam
-   */
-  direction?: unknown;
-} : {
-  client: QueryClient;
-  queryKey: TQueryKey;
-  signal: AbortSignal;
-  pageParam: TPageParam;
-  /**
-   * @deprecated
-   * if you want access to the direction, you can add it to the pageParam
-   */
-  direction: FetchDirection;
-  meta: QueryMeta | undefined;
-};
-/** @inline */
-type InitialDataFunction<T> = () => T | undefined;
-type NonFunctionGuard<T> = T extends Function ? never : T;
-/** @inline */
-type PlaceholderDataFunction<TQueryFnData = unknown, TError = DefaultError, TQueryData = TQueryFnData, TQueryKey extends QueryKey = QueryKey> = (previousData: TQueryData | undefined, previousQuery: Query<TQueryFnData, TError, TQueryData, TQueryKey> | undefined) => TQueryData | undefined;
-/** @inline */
-type QueryKeyHashFunction<TQueryKey extends QueryKey> = (queryKey: TQueryKey) => string;
-/** @inline */
-type GetPreviousPageParamFunction<TPageParam, TQueryFnData = unknown> = (firstPage: TQueryFnData, allPages: Array<TQueryFnData>, firstPageParam: TPageParam, allPageParams: Array<TPageParam>) => TPageParam | undefined | null;
-/** @inline */
-type GetNextPageParamFunction<TPageParam, TQueryFnData = unknown> = (lastPage: TQueryFnData, allPages: Array<TQueryFnData>, lastPageParam: TPageParam, allPageParams: Array<TPageParam>) => TPageParam | undefined | null;
-/**
- * The data shape of an infinite query: every page fetched so far, plus the page param each one was fetched with.
- * `pages` and `pageParams` are index-aligned — `pageParams[i]` is the param that produced `pages[i]`.
- */
-interface InfiniteData<TData, TPageParam = unknown> {
-  /**
-   * The data of every page fetched so far, in order.
-   */
-  pages: Array<TData>;
-  /**
-   * The page param each page was fetched with, aligned by index with `pages`.
-   */
-  pageParams: Array<TPageParam>;
+  mutationId: number;
+  mutationCache: MutationCache;
+  options: MutationOptions<TData, TError, TVariables, TOnMutateResult>;
+  state?: MutationState<TData, TError, TVariables, TOnMutateResult>;
 }
 /**
- * The type of the `meta` object that can be attached to a query and read back from `queryFn`, callbacks and
- * cache-level handlers. Defaults to `Record<string, unknown>`; declare `queryMeta` on {@link Register} to narrow it.
+ * The raw state stored on a `Mutation` instance. This is the underlying state
+ * that observer results (e.g. `MutationObserverResult`) are derived from.
  */
-type QueryMeta = Register extends {
-  queryMeta: infer TQueryMeta;
-} ? TQueryMeta extends Record<string, unknown> ? TQueryMeta : Record<string, unknown> : Record<string, unknown>;
-/** @inline */
-type NetworkMode = 'online' | 'always' | 'offlineFirst';
-/** @inline */
-type NotifyOnChangeProps = Array<keyof InfiniteQueryObserverResult> | 'all' | undefined | (() => Array<keyof InfiniteQueryObserverResult> | 'all' | undefined);
-/**
- * The options of a query itself — its `queryKey`, `queryFn`, retries, `gcTime`, `initialData`,
- * `meta`, and so on — shared by observers and the `QueryClient` methods that fetch queries.
- */
-interface QueryOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = never> {
+interface MutationState<TData = unknown, TError = DefaultError, TVariables = unknown, TOnMutateResult = unknown> {
   /**
-   * If `false`, failed queries will not retry by default.
-   * If `true`, failed queries will retry infinitely.
-   * If set to an integer number, e.g. 3, failed queries will retry until the failed query count meets that number.
-   * If set to a function `(failureCount, error) => boolean` failed queries will retry until the function returns false.
-   *
-   * Defaults to `3` on the client and `0` on the server.
+   * The value returned by `onMutate`, if defined. Passed to `onSuccess`,
+   * `onError` and `onSettled` as the mutation's context.
    */
-  retry?: RetryValue<TError>;
-  /**
-   * This function receives a `retryAttempt` integer and the actual Error and returns the delay to apply before the
-   * next attempt in milliseconds.
-   *
-   * A function like `attempt => Math.min(attempt > 1 ? 2 ** attempt * 1000 : 1000, 30 * 1000)` applies exponential
-   * backoff.
-   *
-   * A function like `attempt => attempt * 1000` applies linear backoff.
-   *
-   * Defaults to a function that applies exponential backoff, capped at 30 seconds.
-   */
-  retryDelay?: RetryDelayValue<TError>;
-  /**
-   * Controls whether a query is allowed to run based on the current network connectivity.
-   * @defaultValue 'online'
-   * @see [Network Mode](https://tanstack.com/query/latest/docs/framework/react/guides/network-mode) for more information.
-   */
-  networkMode?: NetworkMode;
-  /**
-   * The time in milliseconds that unused/inactive cache data remains in memory.
-   * When a query's cache becomes unused or inactive, that cache data will be garbage collected after this duration.
-   * When different garbage collection times are specified, the longest one will be used.
-   * Setting it to `Infinity` will disable garbage collection.
-   *
-   * Defaults to `5 * 60 * 1000` (5 minutes), or `Infinity` during SSR.
-   *
-   * Note: the maximum allowed time is about 24 days, imposed by `setTimeout`'s 32-bit signed integer delay — see
-   * `timeoutManager.setTimeoutProvider` for a workaround.
-   */
-  gcTime?: number;
-  /**
-   * The function that the query will use to request data.
-   * Required, unless a default query function has been set via `queryClient.setQueryDefaults` or
-   * `queryClient.setDefaultOptions`.
-   * Receives a {@link QueryFunctionContext}.
-   * Must return a promise that will either resolve data or throw an error. The data cannot be `undefined`.
-   */
-  queryFn?: QueryFunction<TQueryFnData, TQueryKey, TPageParam> | SkipToken;
-  /**
-   * This option can be used to persist the result of a query to an external storage, bypassing the need to actually
-   * call the `queryFn`. Useful for persisting a query's data across e.g. server/client boundaries.
-   */
-  persister?: QueryPersister<TQueryFnData, NoInfer<TQueryKey>, TPageParam>;
-  /**
-   * The hashed form of `queryKey`, computed with `queryKeyHashFn` (or the default hashing function otherwise). Used
-   * as the actual cache key internally.
-   */
-  queryHash?: string;
-  /**
-   * The query key to use for this query.
-   *
-   * The query key will be hashed into a stable hash. See [Query Keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys)
-   * for more information.
-   *
-   * The query will automatically update when this key changes (as long as `enabled` is not set to `false`).
-   */
-  queryKey?: TQueryKey;
-  /**
-   * If specified, this function is used to hash the `queryKey` to a string.
-   */
-  queryKeyHashFn?: QueryKeyHashFunction<TQueryKey>;
-  /**
-   * If set, this value will be used as the initial data for the query cache (as long as the query hasn't been
-   * created or cached yet).
-   * If set to a function, the function will be called **once** during the shared/root query initialization, and be
-   * expected to synchronously return the initial data.
-   * Initial data is considered stale by default unless a `staleTime` has been set.
-   * `initialData` **is persisted** to the cache.
-   */
-  initialData?: TData | InitialDataFunction<TData>;
-  /**
-   * If set, this value will be used as the time (in milliseconds) of when the `initialData` itself was last updated.
-   */
-  initialDataUpdatedAt?: number | (() => number | undefined);
-  /** @internal */
-  behavior?: QueryBehavior<TQueryFnData, TError, TData, TQueryKey>;
-  /**
-   * Set this to `false` to disable structural sharing between query results.
-   * Set this to a function which accepts the old and new data and returns resolved data of the same type to implement custom structural sharing logic.
-   * @defaultValue true
-   */
-  structuralSharing?: boolean | ((oldData: unknown | undefined, newData: unknown) => unknown);
-  /** @internal */
-  _defaulted?: boolean;
-  /** @internal */
-  _type?: 'infinite';
-  /**
-   * Additional payload to be stored on each query.
-   * Use this property to pass information that can be used in other places.
-   */
-  meta?: QueryMeta;
-  /**
-   * Maximum number of pages to store in the data of an infinite query.
-   */
-  maxPages?: number;
-}
-/**
- * Holds the `initialPageParam` option that every infinite query requires.
- */
-interface InitialPageParam<TPageParam = unknown> {
-  /**
-   * The page param to start from when an infinite query has no pages yet.
-   * It is passed to `queryFn` as `pageParam` for the first page; every page after that gets the
-   * value returned by `getNextPageParam` or `getPreviousPageParam`.
-   * It only applies while the query has no pages: once a first page exists, refetching starts from
-   * that page's own param instead.
-   */
-  initialPageParam: TPageParam;
-}
-/**
- * The page param options of an infinite query: `initialPageParam`, and the `getNextPageParam` and
- * `getPreviousPageParam` functions that compute the params of the pages around it.
- */
-interface InfiniteQueryPageParamsOptions<TQueryFnData = unknown, TPageParam = unknown> extends InitialPageParam<TPageParam> {
-  /**
-   * This function can be set to automatically get the previous cursor for infinite queries.
-   * The result will also be used to determine the value of `hasPreviousPage`.
-   */
-  getPreviousPageParam?: GetPreviousPageParamFunction<TPageParam, TQueryFnData>;
-  /**
-   * This function can be set to automatically get the next cursor for infinite queries.
-   * The result will also be used to determine the value of `hasNextPage`.
-   */
-  getNextPageParam: GetNextPageParamFunction<TPageParam, TQueryFnData>;
-}
-/** @inline */
-type ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey extends QueryKey> = boolean | ((error: TError, query: Query<TQueryFnData, TError, TQueryData, TQueryKey>) => boolean);
-/**
- * The options of a `QueryObserver`, and of the hooks built on it like `useQuery`: the
- * {@link QueryOptions} of the query, plus options that control the observer, such as `enabled`,
- * `staleTime`, `refetchInterval`, `select`, and `placeholderData`.
- */
-interface QueryObserverOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = never> extends WithRequired<QueryOptions<TQueryFnData, TError, TQueryData, TQueryKey, TPageParam>, 'queryKey'> {
-  /**
-   * Set this to `false` or a function that returns `false` to disable automatic refetching when the query mounts or changes query keys.
-   * To refetch the query, use the `refetch` method returned from the `useQuery` instance.
-   * Accepts a boolean or function that returns a boolean.
-   * @defaultValue true
-   */
-  enabled?: QueryBooleanOption<TQueryFnData, TError, TQueryData, TQueryKey>;
-  /**
-   * The time in milliseconds after data is considered stale.
-   * If set to `Infinity`, the data will never be considered stale.
-   * If set to `'static'`, the data will never be considered stale.
-   * If set to a function, the function will be executed with the query to compute a `staleTime`.
-   * @defaultValue 0
-   */
-  staleTime?: StaleTimeFunction<TQueryFnData, TError, TQueryData, TQueryKey>;
-  /**
-   * If set to a number, the query will continuously refetch at this frequency in milliseconds.
-   * If set to a function, the function will be executed with the latest data and query to compute a frequency
-   * @defaultValue false
-   */
-  refetchInterval?: number | false | ((query: Query<TQueryFnData, TError, TQueryData, TQueryKey>) => number | false | undefined);
-  /**
-   * If set to `true`, the query will continue to refetch while their tab/window is in the background.
-   * @defaultValue false
-   */
-  refetchIntervalInBackground?: boolean;
-  /**
-   * If set to `true`, the query will refetch on window focus if the data is stale.
-   * If set to `false`, the query will not refetch on window focus.
-   * If set to `'always'`, the query will always refetch on window focus (except when `staleTime: 'static'` is used).
-   * If set to a function, the function will be executed with the latest data and query to compute the value.
-   * @defaultValue true
-   */
-  refetchOnWindowFocus?: boolean | 'always' | ((query: Query<TQueryFnData, TError, TQueryData, TQueryKey>) => boolean | 'always');
-  /**
-   * If set to `true`, the query will refetch on reconnect if the data is stale.
-   * If set to `false`, the query will not refetch on reconnect.
-   * If set to `'always'`, the query will always refetch on reconnect (except when `staleTime: 'static'` is used).
-   * If set to a function, the function will be executed with the latest data and query to compute the value.
-   *
-   * Defaults to `true` unless `networkMode` is `'always'`.
-   */
-  refetchOnReconnect?: boolean | 'always' | ((query: Query<TQueryFnData, TError, TQueryData, TQueryKey>) => boolean | 'always');
-  /**
-   * If set to `true`, the query will refetch on mount if the data is stale.
-   * If set to `false`, will disable additional instances of a query to trigger background refetch.
-   * If set to `'always'`, the query will always refetch on mount (except when `staleTime: 'static'` is used).
-   * If set to a function, the function will be executed with the latest data and query to compute the value
-   * @defaultValue true
-   */
-  refetchOnMount?: boolean | 'always' | ((query: Query<TQueryFnData, TError, TQueryData, TQueryKey>) => boolean | 'always');
-  /**
-   * If set to `false`, the query will not be retried on mount if it contains an error.
-   * If set to a function, the function will be executed with the query to compute the value.
-   * @defaultValue true
-   */
-  retryOnMount?: QueryBooleanOption<TQueryFnData, TError, TQueryData, TQueryKey>;
-  /**
-   * If set, the component will only re-render if any of the listed properties change.
-   * When set to `['data', 'error']`, the component will only re-render when the `data` or `error` properties change.
-   * When set to `'all'`, the component will re-render whenever a query is updated.
-   * When set to a function, the function will be executed to compute the list of properties.
-   *
-   * Defaults to `undefined`, in which case property access is tracked automatically, and the
-   * component only re-renders when one of the tracked properties changes.
-   */
-  notifyOnChangeProps?: NotifyOnChangeProps;
-  /**
-   * Whether errors should be thrown instead of setting the `error` property.
-   * If set to `true` or `suspense` is `true`, all errors will be thrown to the error boundary.
-   * If set to `false` and `suspense` is `false`, errors are returned as state.
-   * If set to a function, it will be passed the error and the query, and it should return a boolean indicating whether to show the error in an error boundary (`true`) or return the error as state (`false`).
-   * @defaultValue false
-   */
-  throwOnError?: ThrowOnError<TQueryFnData, TError, TQueryData, TQueryKey>;
-  /**
-   * This option can be used to transform or select a part of the data returned by the query function. It affects
-   * the returned `data` value, but does not affect what gets stored in the query cache.
-   * The `select` function will only run if `data` changed, or if the reference to the `select` function itself
-   * changes. To optimize, memoize the function so its reference stays stable across calls.
-   */
-  select?: (data: TQueryData) => TData;
-  /**
-   * If set to `true`, the query will suspend when `status === 'pending'`
-   * and throw errors when `status === 'error'`.
-   * @defaultValue false
-   */
-  suspense?: boolean;
-  /**
-   * If set, this value will be used as the placeholder data for this particular query observer while the query is still in the `loading` data and no initialData has been provided.
-   */
-  placeholderData?: NonFunctionGuard<TQueryData> | PlaceholderDataFunction<NonFunctionGuard<TQueryData>, TError, NonFunctionGuard<TQueryData>, TQueryKey>;
-  /** @internal */
-  _optimisticResults?: 'optimistic' | 'isRestoring';
-}
-/**
- * Makes the `TKey` properties of `TTarget` required and non-nullable.
- */
-type WithRequired<TTarget, TKey extends keyof TTarget> = TTarget & { [_ in TKey]: {}; };
-/**
- * The {@link QueryObserverOptions} after `QueryClient#defaultQueryOptions` has applied the
- * defaults, so `throwOnError`, `refetchOnReconnect`, and `queryHash` are always set.
- */
-type DefaultedQueryObserverOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryData = TQueryFnData, TQueryKey extends QueryKey = QueryKey> = WithRequired<QueryObserverOptions<TQueryFnData, TError, TData, TQueryData, TQueryKey>, 'throwOnError' | 'refetchOnReconnect' | 'queryHash'>;
-/**
- * The options of an `InfiniteQueryObserver`: {@link QueryObserverOptions} whose query data is
- * {@link InfiniteData}, plus the page param options.
- */
-interface InfiniteQueryObserverOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown> extends QueryObserverOptions<TQueryFnData, TError, TData, InfiniteData<TQueryFnData, TPageParam>, TQueryKey, TPageParam>, InfiniteQueryPageParamsOptions<TQueryFnData, TPageParam> {}
-/**
- * The options of `queryClient.query`: the {@link QueryOptions} of the query, plus a `staleTime`
- * that decides whether cached data is returned instead of fetching, and a `select` that only
- * transforms the value the call resolves with.
- */
-interface QueryExecuteOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = never> extends WithRequired<QueryOptions<TQueryFnData, TError, TQueryData, TQueryKey, TPageParam>, 'queryKey'> {
-  /**
-   * Not allowed here, since `initialPageParam` only applies to infinite queries.
-   */
-  initialPageParam?: never;
-  /**
-   * This option can be used to transform or select a part of the data returned by the query function. It affects
-   * the value this call resolves with, but does not affect what gets stored in the query cache.
-   */
-  select?: (data: TQueryData) => TData;
-  /**
-   * The time in milliseconds after data is considered stale.
-   * If the data is fresh it will be returned from the cache.
-   */
-  staleTime?: StaleTimeFunction<TQueryFnData, TError, TQueryData, TQueryKey>;
-}
-/** @deprecated */
-interface FetchQueryOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = never> extends WithRequired<QueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam>, 'queryKey'> {
-  /**
-   * Not allowed here, since `initialPageParam` only applies to infinite queries.
-   */
-  initialPageParam?: never;
-  /**
-   * The time in milliseconds after data is considered stale.
-   * If the data is fresh it will be returned from the cache.
-   */
-  staleTime?: StaleTimeFunction<TQueryFnData, TError, TData, TQueryKey>;
-}
-/** @deprecated */
-interface EnsureQueryDataOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = never> extends FetchQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam> {
-  /**
-   * If `true`, stale cached data is returned and also refetched in the background.
-   */
-  revalidateIfStale?: boolean;
-}
-/** @deprecated */
-type EnsureInfiniteQueryDataOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown> = FetchInfiniteQueryOptions<TQueryFnData, TError, TData, TQueryKey, TPageParam> & {
-  revalidateIfStale?: boolean;
-};
-type InfiniteQueryPages<TQueryFnData = unknown, TPageParam = unknown> = {
-  pages?: never;
-} | {
-  pages: number;
-  getNextPageParam: GetNextPageParamFunction<TPageParam, TQueryFnData>;
-};
-/**
- * The options of `queryClient.infiniteQuery`: like {@link QueryExecuteOptions}, with the
- * `initialPageParam`, and optionally `pages` together with `getNextPageParam` to fetch that many
- * pages at once.
- */
-type InfiniteQueryExecuteOptions<TQueryFnData = unknown, TError = DefaultError, TData = InfiniteData<TQueryFnData>, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown> = Omit<QueryExecuteOptions<TQueryFnData, TError, TData, InfiniteData<TQueryFnData, TPageParam>, TQueryKey, TPageParam>, 'initialPageParam'> & InitialPageParam<TPageParam> & InfiniteQueryPages<TQueryFnData, TPageParam>;
-/** @deprecated */
-type FetchInfiniteQueryOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey, TPageParam = unknown> = Omit<FetchQueryOptions<TQueryFnData, TError, InfiniteData<TData, TPageParam>, TQueryKey, TPageParam>, 'initialPageParam'> & InitialPageParam<TPageParam> & InfiniteQueryPages<TQueryFnData, TPageParam>;
-/**
- * Options shared by the `QueryClient` and observer methods that refetch queries, controlling
- * whether a failed refetch makes the returned promise reject.
- */
-interface ResultOptions {
-  /**
-   * If set to `true`, the method throws if any of the underlying query refetch tasks fail.
-   * If set to `false`, failed refetches are swallowed and not surfaced to the caller.
-   * @defaultValue false
-   */
-  throwOnError?: boolean;
-}
-/**
- * Options of the methods that refetch queries, like `refetch` and `queryClient.refetchQueries`.
- */
-interface RefetchOptions extends ResultOptions {
-  /**
-   * If set to `true`, a currently running request will be cancelled before a new request is made
-   *
-   * If set to `false`, no refetch will be made if there is already a request running.
-   * @defaultValue true
-   */
-  cancelRefetch?: boolean;
-}
-/**
- * The filters of `queryClient.invalidateQueries`: the {@link QueryFilters} that select the queries
- * to invalidate, plus `refetchType` to choose which of them are refetched.
- */
-interface InvalidateQueryFilters<TQueryKey extends QueryKey = QueryKey> extends QueryFilters<TQueryKey> {
-  /**
-   * Controls which of the matched (now-invalidated) queries are refetched in the background.
-   *
-   * - `'active'`: only queries with at least one active observer are refetched.
-   * - `'inactive'`: only queries with no active observer are refetched.
-   * - `'all'`: every matched query is refetched, active or not.
-   * - `'none'`: no query is refetched; matched queries are only marked as invalidated.
-   * @defaultValue 'active'
-   */
-  refetchType?: QueryTypeFilter | 'none';
-}
-/**
- * The filters of `queryClient.refetchQueries`, which select the queries to refetch.
- */
-interface RefetchQueryFilters<TQueryKey extends QueryKey = QueryKey> extends QueryFilters<TQueryKey> {}
-/**
- * Options of `queryClient.invalidateQueries`, applied to the refetch that follows the invalidation.
- */
-interface InvalidateOptions extends RefetchOptions {}
-/**
- * Options of `queryClient.resetQueries`, applied to the refetch of the active queries after the
- * reset.
- */
-interface ResetOptions extends RefetchOptions {}
-/**
- * Options of `fetchNextPage` on an infinite query result.
- */
-interface FetchNextPageOptions extends ResultOptions {
-  /**
-   * If set to `true`, calling `fetchNextPage` repeatedly will invoke `queryFn` every time,
-   * whether the previous invocation has resolved or not. Also, the result from previous invocations will be ignored.
-   *
-   * If set to `false`, calling `fetchNextPage` repeatedly won't have any effect until the first invocation has resolved.
-   * @defaultValue true
-   */
-  cancelRefetch?: boolean;
-}
-/**
- * Options of `fetchPreviousPage` on an infinite query result.
- */
-interface FetchPreviousPageOptions extends ResultOptions {
-  /**
-   * If set to `true`, calling `fetchPreviousPage` repeatedly will invoke `queryFn` every time,
-   * whether the previous invocation has resolved or not. Also, the result from previous invocations will be ignored.
-   *
-   * If set to `false`, calling `fetchPreviousPage` repeatedly won't have any effect until the first invocation has resolved.
-   * @defaultValue true
-   */
-  cancelRefetch?: boolean;
-}
-/** @inline */
-type QueryStatus = 'pending' | 'error' | 'success';
-/** @inline */
-type FetchStatus = 'fetching' | 'paused' | 'idle';
-/**
- * The properties shared by every state of a query result, like `data`, `error`, `status`, the
- * `is*` flags, and `refetch`. Each `QueryObserver*Result` narrows them for one state.
- */
-interface QueryObserverBaseResult<TData = unknown, TError = DefaultError> {
-  /**
-   * The last successfully resolved data for the query.
-   */
-  data: TData | undefined;
-  /**
-   * The timestamp for when the query most recently returned the `status` as `"success"`.
-   */
-  dataUpdatedAt: number;
-  /**
-   * The error object for the query, if an error was thrown.
-   * - Defaults to `null`.
-   */
-  error: TError | null;
-  /**
-   * The timestamp for when the query most recently returned the `status` as `"error"`.
-   */
-  errorUpdatedAt: number;
-  /**
-   * The failure count for the query.
-   * - Incremented every time the query fails.
-   * - Reset to `0` when the query succeeds.
-   */
-  failureCount: number;
-  /**
-   * The failure reason for the query retry.
-   * - Reset to `null` when the query succeeds.
-   */
-  failureReason: TError | null;
-  /**
-   * The sum of all errors.
-   */
-  errorUpdateCount: number;
-  /**
-   * A derived boolean from the `status` variable, provided for convenience.
-   * - `true` if the query attempt resulted in an error.
-   */
-  isError: boolean;
-  /**
-   * Will be `true` if the query has been fetched.
-   */
-  isFetched: boolean;
-  /**
-   * Will be `true` if the query has been fetched after the component mounted.
-   * - This property can be used to not show any previously cached data.
-   */
-  isFetchedAfterMount: boolean;
-  /**
-   * A derived boolean from the `fetchStatus` variable, provided for convenience.
-   * - `true` whenever the `queryFn` is executing, which includes initial `pending` as well as background refetch.
-   */
-  isFetching: boolean;
-  /**
-   * Is `true` whenever the first fetch for a query is in-flight.
-   * - Is the same as `isFetching && isPending`.
-   */
-  isLoading: boolean;
-  /**
-   * Will be `pending` if there's no cached data and no query attempt was finished yet.
-   */
-  isPending: boolean;
-  /**
-   * Will be `true` if the query failed while fetching for the first time.
-   */
-  isLoadingError: boolean;
-  /**
-   * @deprecated `isInitialLoading` is being deprecated in favor of `isLoading`
-   * and will be removed in the next major version.
-   */
-  isInitialLoading: boolean;
-  /**
-   * A derived boolean from the `fetchStatus` variable, provided for convenience.
-   * - The query wanted to fetch, but has been `paused`.
-   */
-  isPaused: boolean;
-  /**
-   * Will be `true` if the data shown is the placeholder data.
-   */
-  isPlaceholderData: boolean;
-  /**
-   * Will be `true` if the query failed while refetching.
-   */
-  isRefetchError: boolean;
-  /**
-   * Is `true` whenever a background refetch is in-flight, which _does not_ include initial `pending`.
-   * - Is the same as `isFetching && !isPending`.
-   */
-  isRefetching: boolean;
-  /**
-   * Will be `true` if the data in the cache is invalidated or if the data is older than the given `staleTime`.
-   */
-  isStale: boolean;
-  /**
-   * A derived boolean from the `status` variable, provided for convenience.
-   * - `true` if the query has received a response with no errors and is ready to display its data.
-   */
-  isSuccess: boolean;
-  /**
-   * `true` if this observer is enabled, `false` otherwise.
-   */
-  isEnabled: boolean;
-  /**
-   * A function to manually refetch the query.
-   */
-  refetch: (options?: RefetchOptions) => Promise<QueryObserverResult<TData, TError>>;
-  /**
-   * The status of the query.
-   * - Will be:
-   *   - `pending` if there's no cached data and no query attempt was finished yet.
-   *   - `error` if the query attempt resulted in an error.
-   *   - `success` if the query has received a response with no errors and is ready to display its data.
-   */
-  status: QueryStatus;
-  /**
-   * The fetch status of the query.
-   * - `fetching`: Is `true` whenever the queryFn is executing, which includes initial `pending` as well as background refetch.
-   * - `paused`: The query wanted to fetch, but has been `paused`.
-   * - `idle`: The query is not fetching.
-   * - See [Network Mode](https://tanstack.com/query/latest/docs/framework/react/guides/network-mode) for more information.
-   */
-  fetchStatus: FetchStatus;
-}
-/**
- * A query result in the `pending` state: the query has no data yet.
- */
-interface QueryObserverPendingResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
-  /**
-   * `undefined`, since the query has no data yet.
-   */
-  data: undefined;
-  /**
-   * `null`, since the query isn't in the `error` state.
-   */
-  error: null;
-  /**
-   * `false`, since the query isn't in the `error` state.
-   */
-  isError: false;
-  /**
-   * `true`, since there's no cached data and no query attempt has finished yet.
-   */
-  isPending: true;
-  /**
-   * `false`, since the query didn't fail while fetching for the first time.
-   */
-  isLoadingError: false;
-  /**
-   * `false`, since the query didn't fail while refetching.
-   */
-  isRefetchError: false;
-  /**
-   * `false`, since the query isn't in the `success` state.
-   */
-  isSuccess: false;
-  /**
-   * `false`, since the data shown isn't the `placeholderData`.
-   */
-  isPlaceholderData: false;
-  /**
-   * `'pending'`, since there's no cached data and no query attempt has finished yet.
-   */
-  status: 'pending';
-}
-/**
- * A query result in the `pending` state while the first fetch is in flight, so `isLoading` is
- * `true`.
- */
-interface QueryObserverLoadingResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
-  /**
-   * `undefined`, since the query has no data yet.
-   */
-  data: undefined;
-  /**
-   * `null`, since the query isn't in the `error` state.
-   */
-  error: null;
-  /**
-   * `false`, since the query isn't in the `error` state.
-   */
-  isError: false;
-  /**
-   * `true`, since there's no cached data and no query attempt has finished yet.
-   */
-  isPending: true;
-  /**
-   * `true`, since the first fetch is in flight.
-   */
-  isLoading: true;
-  /**
-   * `false`, since the query didn't fail while fetching for the first time.
-   */
-  isLoadingError: false;
-  /**
-   * `false`, since the query didn't fail while refetching.
-   */
-  isRefetchError: false;
-  /**
-   * `false`, since the query isn't in the `success` state.
-   */
-  isSuccess: false;
-  /**
-   * `false`, since the data shown isn't the `placeholderData`.
-   */
-  isPlaceholderData: false;
-  /**
-   * `'pending'`, since there's no cached data and no query attempt has finished yet.
-   */
-  status: 'pending';
-}
-/**
- * A query result in the `error` state when the first fetch failed, so there is no data.
- */
-interface QueryObserverLoadingErrorResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
-  /**
-   * `undefined`, since the first fetch failed before any data was cached.
-   */
-  data: undefined;
-  /**
-   * The error the first fetch failed with.
-   */
-  error: TError;
-  /**
-   * `true`, since the query is in the `error` state.
-   */
-  isError: true;
-  /**
-   * `false`, since the query has data or a query attempt has finished.
-   */
-  isPending: false;
-  /**
-   * `false`, since the first fetch isn't in flight.
-   */
-  isLoading: false;
-  /**
-   * `true`, since the query failed while fetching for the first time.
-   */
-  isLoadingError: true;
-  /**
-   * `false`, since the query didn't fail while refetching.
-   */
-  isRefetchError: false;
-  /**
-   * `false`, since the query isn't in the `success` state.
-   */
-  isSuccess: false;
-  /**
-   * `false`, since the data shown isn't the `placeholderData`.
-   */
-  isPlaceholderData: false;
-  /**
-   * `'error'`, since the query attempt resulted in an error.
-   */
-  status: 'error';
-}
-/**
- * A query result in the `error` state when a refetch failed, so the data from before is kept.
- */
-interface QueryObserverRefetchErrorResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
-  /**
-   * The data from before the failed refetch, which is kept.
-   */
-  data: TData;
-  /**
-   * The error the refetch failed with.
-   */
-  error: TError;
-  /**
-   * `true`, since the query is in the `error` state.
-   */
-  isError: true;
-  /**
-   * `false`, since the query has data or a query attempt has finished.
-   */
-  isPending: false;
-  /**
-   * `false`, since the first fetch isn't in flight.
-   */
-  isLoading: false;
-  /**
-   * `false`, since the query didn't fail while fetching for the first time.
-   */
-  isLoadingError: false;
-  /**
-   * `true`, since the query failed while refetching.
-   */
-  isRefetchError: true;
-  /**
-   * `false`, since the query isn't in the `success` state.
-   */
-  isSuccess: false;
-  /**
-   * `false`, since the data shown isn't the `placeholderData`.
-   */
-  isPlaceholderData: false;
-  /**
-   * `'error'`, since the query attempt resulted in an error.
-   */
-  status: 'error';
-}
-/**
- * A query result in the `success` state with data from the cache.
- */
-interface QueryObserverSuccessResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
-  /**
-   * The last successfully resolved data for the query.
-   */
-  data: TData;
-  /**
-   * `null`, since the query isn't in the `error` state.
-   */
-  error: null;
-  /**
-   * `false`, since the query isn't in the `error` state.
-   */
-  isError: false;
-  /**
-   * `false`, since the query has data or a query attempt has finished.
-   */
-  isPending: false;
-  /**
-   * `false`, since the first fetch isn't in flight.
-   */
-  isLoading: false;
-  /**
-   * `false`, since the query didn't fail while fetching for the first time.
-   */
-  isLoadingError: false;
-  /**
-   * `false`, since the query didn't fail while refetching.
-   */
-  isRefetchError: false;
-  /**
-   * `true`, since the query is in the `success` state.
-   */
-  isSuccess: true;
-  /**
-   * `false`, since the data shown isn't the `placeholderData`.
-   */
-  isPlaceholderData: false;
-  /**
-   * `'success'`, since the query has received a response with no errors and is ready to display its
-   * data.
-   */
-  status: 'success';
-}
-/**
- * A query result in the `success` state that shows `placeholderData` while the query has no data
- * yet.
- */
-interface QueryObserverPlaceholderResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
-  /**
-   * The `placeholderData` shown while the query has no data yet.
-   */
-  data: TData;
-  /**
-   * `false`, since the query isn't in the `error` state.
-   */
-  isError: false;
-  /**
-   * `null`, since the query isn't in the `error` state.
-   */
-  error: null;
-  /**
-   * `false`, since the query has data or a query attempt has finished.
-   */
-  isPending: false;
-  /**
-   * `false`, since the first fetch isn't in flight.
-   */
-  isLoading: false;
-  /**
-   * `false`, since the query didn't fail while fetching for the first time.
-   */
-  isLoadingError: false;
-  /**
-   * `false`, since the query didn't fail while refetching.
-   */
-  isRefetchError: false;
-  /**
-   * `true`, since the query is in the `success` state.
-   */
-  isSuccess: true;
-  /**
-   * `true`, since the data shown is the `placeholderData`.
-   */
-  isPlaceholderData: true;
-  /**
-   * `'success'`, since the query has received a response with no errors and is ready to display its
-   * data.
-   */
-  status: 'success';
-}
-/**
- * A query result that always has `data`: the success and refetch error states.
- */
-type DefinedQueryObserverResult<TData = unknown, TError = DefaultError> = QueryObserverRefetchErrorResult<TData, TError> | QueryObserverSuccessResult<TData, TError>;
-/**
- * The result of a `QueryObserver`, and of the hooks built on it like `useQuery`. Narrow it by
- * `status` or the `is*` flags to get the type of each state.
- */
-type QueryObserverResult<TData = unknown, TError = DefaultError> = DefinedQueryObserverResult<TData, TError> | QueryObserverLoadingErrorResult<TData, TError> | QueryObserverLoadingResult<TData, TError> | QueryObserverPendingResult<TData, TError> | QueryObserverPlaceholderResult<TData, TError>;
-/**
- * The properties shared by every state of an infinite query result: those of
- * {@link QueryObserverBaseResult}, plus `fetchNextPage`, `fetchPreviousPage`, and the flags about
- * them, like `hasNextPage` and `isFetchingNextPage`.
- */
-interface InfiniteQueryObserverBaseResult<TData = unknown, TError = DefaultError> extends QueryObserverBaseResult<TData, TError> {
-  /**
-   * This function allows you to fetch the next "page" of results.
-   */
-  fetchNextPage: (options?: FetchNextPageOptions) => Promise<InfiniteQueryObserverResult<TData, TError>>;
-  /**
-   * This function allows you to fetch the previous "page" of results.
-   */
-  fetchPreviousPage: (options?: FetchPreviousPageOptions) => Promise<InfiniteQueryObserverResult<TData, TError>>;
-  /**
-   * Will be `true` if there is a next page to be fetched (known via the `getNextPageParam` option).
-   */
-  hasNextPage: boolean;
-  /**
-   * Will be `true` if there is a previous page to be fetched (known via the `getPreviousPageParam` option).
-   */
-  hasPreviousPage: boolean;
-  /**
-   * Will be `true` if the query failed while fetching the next page.
-   */
-  isFetchNextPageError: boolean;
-  /**
-   * Will be `true` while fetching the next page with `fetchNextPage`.
-   */
-  isFetchingNextPage: boolean;
-  /**
-   * Will be `true` if the query failed while fetching the previous page.
-   */
-  isFetchPreviousPageError: boolean;
-  /**
-   * Will be `true` while fetching the previous page with `fetchPreviousPage`.
-   */
-  isFetchingPreviousPage: boolean;
-}
-/**
- * An infinite query result in the `pending` state: the query has no data yet.
- */
-interface InfiniteQueryObserverPendingResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
-  /**
-   * `undefined`, since the query has no data yet.
-   */
-  data: undefined;
-  /**
-   * `null`, since the query isn't in the `error` state.
-   */
-  error: null;
-  /**
-   * `false`, since the query isn't in the `error` state.
-   */
-  isError: false;
-  /**
-   * `true`, since there's no cached data and no query attempt has finished yet.
-   */
-  isPending: true;
-  /**
-   * `false`, since the query didn't fail while fetching for the first time.
-   */
-  isLoadingError: false;
-  /**
-   * `false`, since the query didn't fail while refetching.
-   */
-  isRefetchError: false;
-  /**
-   * `false`, since fetching the next page didn't fail.
-   */
-  isFetchNextPageError: false;
-  /**
-   * `false`, since fetching the previous page didn't fail.
-   */
-  isFetchPreviousPageError: false;
-  /**
-   * `false`, since the query isn't in the `success` state.
-   */
-  isSuccess: false;
-  /**
-   * `false`, since the data shown isn't the `placeholderData`.
-   */
-  isPlaceholderData: false;
-  /**
-   * `'pending'`, since there's no cached data and no query attempt has finished yet.
-   */
-  status: 'pending';
-}
-/**
- * An infinite query result in the `pending` state while the first fetch is in flight, so
- * `isLoading` is `true`.
- */
-interface InfiniteQueryObserverLoadingResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
-  /**
-   * `undefined`, since the query has no data yet.
-   */
-  data: undefined;
-  /**
-   * `null`, since the query isn't in the `error` state.
-   */
-  error: null;
-  /**
-   * `false`, since the query isn't in the `error` state.
-   */
-  isError: false;
-  /**
-   * `true`, since there's no cached data and no query attempt has finished yet.
-   */
-  isPending: true;
-  /**
-   * `true`, since the first fetch is in flight.
-   */
-  isLoading: true;
-  /**
-   * `false`, since the query didn't fail while fetching for the first time.
-   */
-  isLoadingError: false;
-  /**
-   * `false`, since the query didn't fail while refetching.
-   */
-  isRefetchError: false;
-  /**
-   * `false`, since fetching the next page didn't fail.
-   */
-  isFetchNextPageError: false;
-  /**
-   * `false`, since fetching the previous page didn't fail.
-   */
-  isFetchPreviousPageError: false;
-  /**
-   * `false`, since the query isn't in the `success` state.
-   */
-  isSuccess: false;
-  /**
-   * `false`, since the data shown isn't the `placeholderData`.
-   */
-  isPlaceholderData: false;
-  /**
-   * `'pending'`, since there's no cached data and no query attempt has finished yet.
-   */
-  status: 'pending';
-}
-/**
- * An infinite query result in the `error` state when the first fetch failed, so there is no data.
- */
-interface InfiniteQueryObserverLoadingErrorResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
-  /**
-   * `undefined`, since the first fetch failed before any data was cached.
-   */
-  data: undefined;
-  /**
-   * The error the first fetch failed with.
-   */
-  error: TError;
-  /**
-   * `true`, since the query is in the `error` state.
-   */
-  isError: true;
-  /**
-   * `false`, since the query has data or a query attempt has finished.
-   */
-  isPending: false;
-  /**
-   * `false`, since the first fetch isn't in flight.
-   */
-  isLoading: false;
-  /**
-   * `true`, since the query failed while fetching for the first time.
-   */
-  isLoadingError: true;
-  /**
-   * `false`, since the query didn't fail while refetching.
-   */
-  isRefetchError: false;
-  /**
-   * `false`, since fetching the next page didn't fail.
-   */
-  isFetchNextPageError: false;
-  /**
-   * `false`, since fetching the previous page didn't fail.
-   */
-  isFetchPreviousPageError: false;
-  /**
-   * `false`, since the query isn't in the `success` state.
-   */
-  isSuccess: false;
-  /**
-   * `false`, since the data shown isn't the `placeholderData`.
-   */
-  isPlaceholderData: false;
-  /**
-   * `'error'`, since the query attempt resulted in an error.
-   */
-  status: 'error';
-}
-/**
- * An infinite query result in the `error` state when a refetch failed, so the data from before is
- * kept.
- */
-interface InfiniteQueryObserverRefetchErrorResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
-  /**
-   * The data from before the failed refetch, which is kept.
-   */
-  data: TData;
-  /**
-   * The error the refetch failed with.
-   */
-  error: TError;
-  /**
-   * `true`, since the query is in the `error` state.
-   */
-  isError: true;
-  /**
-   * `false`, since the query has data or a query attempt has finished.
-   */
-  isPending: false;
-  /**
-   * `false`, since the first fetch isn't in flight.
-   */
-  isLoading: false;
-  /**
-   * `false`, since the query didn't fail while fetching for the first time.
-   */
-  isLoadingError: false;
-  /**
-   * `true`, since the query failed while refetching.
-   */
-  isRefetchError: true;
-  /**
-   * `false`, since the query isn't in the `success` state.
-   */
-  isSuccess: false;
-  /**
-   * `false`, since the data shown isn't the `placeholderData`.
-   */
-  isPlaceholderData: false;
-  /**
-   * `'error'`, since the query attempt resulted in an error.
-   */
-  status: 'error';
-}
-/**
- * An infinite query result in the `success` state with data from the cache.
- */
-interface InfiniteQueryObserverSuccessResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
-  /**
-   * The last successfully resolved data for the query.
-   */
-  data: TData;
-  /**
-   * `null`, since the query isn't in the `error` state.
-   */
-  error: null;
-  /**
-   * `false`, since the query isn't in the `error` state.
-   */
-  isError: false;
-  /**
-   * `false`, since the query has data or a query attempt has finished.
-   */
-  isPending: false;
-  /**
-   * `false`, since the first fetch isn't in flight.
-   */
-  isLoading: false;
-  /**
-   * `false`, since the query didn't fail while fetching for the first time.
-   */
-  isLoadingError: false;
-  /**
-   * `false`, since the query didn't fail while refetching.
-   */
-  isRefetchError: false;
-  /**
-   * `false`, since fetching the next page didn't fail.
-   */
-  isFetchNextPageError: false;
-  /**
-   * `false`, since fetching the previous page didn't fail.
-   */
-  isFetchPreviousPageError: false;
-  /**
-   * `true`, since the query is in the `success` state.
-   */
-  isSuccess: true;
-  /**
-   * `false`, since the data shown isn't the `placeholderData`.
-   */
-  isPlaceholderData: false;
-  /**
-   * `'success'`, since the query has received a response with no errors and is ready to display its
-   * data.
-   */
-  status: 'success';
-}
-/**
- * An infinite query result in the `success` state that shows `placeholderData` while the query has
- * no data yet.
- */
-interface InfiniteQueryObserverPlaceholderResult<TData = unknown, TError = DefaultError> extends InfiniteQueryObserverBaseResult<TData, TError> {
-  /**
-   * The `placeholderData` shown while the query has no data yet.
-   */
-  data: TData;
-  /**
-   * `false`, since the query isn't in the `error` state.
-   */
-  isError: false;
-  /**
-   * `null`, since the query isn't in the `error` state.
-   */
-  error: null;
-  /**
-   * `false`, since the query has data or a query attempt has finished.
-   */
-  isPending: false;
-  /**
-   * `false`, since the first fetch isn't in flight.
-   */
-  isLoading: false;
-  /**
-   * `false`, since the query didn't fail while fetching for the first time.
-   */
-  isLoadingError: false;
-  /**
-   * `false`, since the query didn't fail while refetching.
-   */
-  isRefetchError: false;
-  /**
-   * `true`, since the query is in the `success` state.
-   */
-  isSuccess: true;
-  /**
-   * `true`, since the data shown is the `placeholderData`.
-   */
-  isPlaceholderData: true;
-  /**
-   * `false`, since fetching the next page didn't fail.
-   */
-  isFetchNextPageError: false;
-  /**
-   * `false`, since fetching the previous page didn't fail.
-   */
-  isFetchPreviousPageError: false;
-  /**
-   * `'success'`, since the query has received a response with no errors and is ready to display its
-   * data.
-   */
-  status: 'success';
-}
-/**
- * An infinite query result that always has `data`: the success and refetch error states.
- */
-type DefinedInfiniteQueryObserverResult<TData = unknown, TError = DefaultError> = InfiniteQueryObserverRefetchErrorResult<TData, TError> | InfiniteQueryObserverSuccessResult<TData, TError>;
-/**
- * The result of an `InfiniteQueryObserver`, and of the hooks built on it like `useInfiniteQuery`.
- * Narrow it by `status` or the `is*` flags to get the type of each state.
- */
-type InfiniteQueryObserverResult<TData = unknown, TError = DefaultError> = DefinedInfiniteQueryObserverResult<TData, TError> | InfiniteQueryObserverLoadingErrorResult<TData, TError> | InfiniteQueryObserverLoadingResult<TData, TError> | InfiniteQueryObserverPendingResult<TData, TError> | InfiniteQueryObserverPlaceholderResult<TData, TError>;
-/**
- * The type of a mutation key — the serializable array used to identify and filter mutations.
- * Defaults to `ReadonlyArray<unknown>`; declare `mutationKey` on {@link Register} to narrow it repository-wide.
- */
-type MutationKey = Register extends {
-  mutationKey: infer TMutationKey;
-} ? TMutationKey extends ReadonlyArray<unknown> ? TMutationKey : TMutationKey extends Array<unknown> ? TMutationKey : ReadonlyArray<unknown> : ReadonlyArray<unknown>;
-/** @inline */
-type MutationStatus = 'idle' | 'pending' | 'success' | 'error';
-/**
- * Groups mutations so they run one after another instead of in parallel.
- * Mutations that share the same `id` form a queue: while one is running, the others wait in `isPaused: true`
- * state and resume automatically when their turn comes. Mutations with no scope always run in parallel.
- */
-type MutationScope = {
-  /**
-   * The scope's identifier. Mutations with the same `id` run one after another.
-   */
-  id: string;
-};
-/**
- * The type of the `meta` object that can be attached to a mutation and read back from `mutationFn`, callbacks and
- * cache-level handlers. Defaults to `Record<string, unknown>`; declare `mutationMeta` on {@link Register} to narrow it.
- */
-type MutationMeta = Register extends {
-  mutationMeta: infer TMutationMeta;
-} ? TMutationMeta extends Record<string, unknown> ? TMutationMeta : Record<string, unknown> : Record<string, unknown>;
-/**
- * The object passed to `mutationFn` and the mutation callbacks: the `QueryClient`, the mutation's
- * `meta`, and its `mutationKey`.
- */
-type MutationFunctionContext = {
-  /**
-   * The `QueryClient` the mutation runs in.
-   */
-  client: QueryClient;
-  /**
-   * The `meta` of the mutation options.
-   */
-  meta: MutationMeta | undefined;
-  /**
-   * The `mutationKey` of the mutation options, if set.
-   */
-  mutationKey?: MutationKey;
-};
-/** @inline */
-type MutationFunction<TData = unknown, TVariables = unknown> = (variables: TVariables, context: MutationFunctionContext) => Promise<TData>;
-/**
- * The options of a mutation: its `mutationFn`, `mutationKey`, callbacks, retries, `scope`, and so
- * on.
- */
-interface MutationOptions<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> {
-  /**
-   * The function that performs the asynchronous task this mutation runs.
-   * Required, unless a default mutation function has been set for the matching `mutationKey` via
-   * `queryClient.setMutationDefaults`.
-   * Receives the `variables` passed to `mutate`, and a {@link MutationFunctionContext} holding the
-   * `QueryClient`, the `mutationKey` and `meta`.
-   * Must return a promise that resolves the mutation's data.
-   */
-  mutationFn?: MutationFunction<TData, TVariables>;
-  /**
-   * The key to use for this mutation. Optional, but required to inherit defaults registered with
-   * `queryClient.setMutationDefaults`, and to match this mutation with `useMutationState` or
-   * `queryClient.isMutating`.
-   */
-  mutationKey?: MutationKey;
-  /**
-   * This function fires before the mutation function runs, and receives the same variables.
-   * Useful for optimistic updates applied in the hope that the mutation succeeds.
-   * The value it returns is passed to `onSuccess`, `onError` and `onSettled` as `onMutateResult`,
-   * which is where an optimistic update is usually rolled back.
-   * If a promise is returned, it is awaited before the mutation function runs.
-   */
-  onMutate?: (variables: TVariables, context: MutationFunctionContext) => Promise<TOnMutateResult> | TOnMutateResult;
-  /**
-   * This function fires when the mutation succeeds, and is passed the mutation's result.
-   * If a promise is returned, it is awaited before `onSettled` runs.
-   */
-  onSuccess?: (data: TData, variables: TVariables, onMutateResult: TOnMutateResult, context: MutationFunctionContext) => Promise<unknown> | unknown;
-  /**
-   * This function fires when the mutation encounters an error, and is passed the error.
-   * If a promise is returned, it is awaited before `onSettled` runs.
-   */
-  onError?: (error: TError, variables: TVariables, onMutateResult: TOnMutateResult | undefined, context: MutationFunctionContext) => Promise<unknown> | unknown;
-  /**
-   * This function fires when the mutation either succeeds or errors, and is passed either the data
-   * or the error.
-   * If a promise is returned, it is awaited before the mutation settles.
-   */
-  onSettled?: (data: TData | undefined, error: TError | null, variables: TVariables, onMutateResult: TOnMutateResult | undefined, context: MutationFunctionContext) => Promise<unknown> | unknown;
-  /**
-   * If `false`, failed mutations will not retry by default.
-   * If `true`, failed mutations will retry infinitely.
-   * If set to an integer number, e.g. 3, failed mutations will retry until the failed mutation count meets that number.
-   * If set to a function `(failureCount, error) => boolean` failed mutations will retry until the function returns false.
-   * @defaultValue 0
-   */
-  retry?: RetryValue<TError>;
-  /**
-   * This function receives a `retryAttempt` integer and the actual Error and returns the delay to apply before the
-   * next attempt in milliseconds.
-   *
-   * Defaults to a function that applies exponential backoff, capped at 30 seconds.
-   */
-  retryDelay?: RetryDelayValue<TError>;
-  /**
-   * Controls whether a mutation is allowed to run based on the current network connectivity.
-   * @defaultValue 'online'
-   * @see [Network Mode](https://tanstack.com/query/latest/docs/framework/react/guides/network-mode) for more information.
-   */
-  networkMode?: NetworkMode;
-  /**
-   * The time in milliseconds that an unused/inactive mutation remains in memory before it is
-   * garbage collected.
-   *
-   * Defaults to `5 * 60 * 1000` (5 minutes), or `Infinity` during SSR.
-   */
-  gcTime?: number;
-  /** @internal */
-  _defaulted?: boolean;
-  /**
-   * Additional payload to be stored on the mutation cache entry.
-   * Use it to pass information that can be read wherever the `mutation` is available, such as the
-   * `onError` and `onSuccess` callbacks of the `MutationCache`.
-   */
-  meta?: MutationMeta;
-  /**
-   * Controls whether this mutation runs alongside others or waits its turn.
-   * Mutations sharing the same `scope.id` run serially, in the order they were started.
-   * Without a scope, a mutation runs as soon as it is triggered.
-   */
-  scope?: MutationScope;
-}
-/**
- * The options of a `MutationObserver`, and of the hooks built on it like `useMutation`: the
- * {@link MutationOptions}, plus `throwOnError`.
- */
-interface MutationObserverOptions<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationOptions<TData, TError, TVariables, TOnMutateResult> {
-  /**
-   * Whether errors should be thrown instead of setting the `error` property.
-   * If set to `true`, all errors will be thrown to the nearest error boundary.
-   * If set to a function, it will be passed the error and should return a boolean indicating whether to throw the
-   * error (`true`) or return it as state (`false`).
-   * @defaultValue false
-   */
-  throwOnError?: boolean | ((error: TError) => boolean);
-}
-/**
- * The callbacks that can be passed to `mutate` for a single call. They run after the callbacks of
- * the mutation options.
- */
-interface MutateOptions<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> {
-  /**
-   * Called when the mutation of this call succeeds, after the `onSuccess` of the mutation options.
-   */
-  onSuccess?: (data: TData, variables: TVariables, onMutateResult: TOnMutateResult | undefined, context: MutationFunctionContext) => void;
-  /**
-   * Called when the mutation of this call fails, after the `onError` of the mutation options.
-   */
-  onError?: (error: TError, variables: TVariables, onMutateResult: TOnMutateResult | undefined, context: MutationFunctionContext) => void;
-  /**
-   * Called when the mutation of this call succeeds or fails, after the `onSettled` of the mutation
-   * options.
-   */
-  onSettled?: (data: TData | undefined, error: TError | null, variables: TVariables, onMutateResult: TOnMutateResult | undefined, context: MutationFunctionContext) => void;
-}
-/**
- * The parameters of {@link MutateFunction}: `variables`, optional when `TVariables` accepts
- * `undefined`, and the {@link MutateOptions} for that call.
- */
-type MutateFunctionRest<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> = undefined extends TVariables ? [variables?: TVariables, options?: MutateOptions<TData, TError, TVariables, TOnMutateResult>] : [variables: TVariables, options?: MutateOptions<TData, TError, TVariables, TOnMutateResult>];
-/**
- * The `mutate` function of a `MutationObserver`: runs the mutation with the given variables and
- * resolves with its data.
- */
-type MutateFunction<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> = (...rest: MutateFunctionRest<TData, TError, TVariables, TOnMutateResult>) => Promise<TData>;
-/**
- * The properties shared by every state of a mutation result, like `data`, `error`, `variables`,
- * `status`, the `is*` flags, `mutate`, and `reset`.
- */
-interface MutationObserverBaseResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationState<TData, TError, TVariables, TOnMutateResult> {
+  context: TOnMutateResult | undefined;
   /**
    * The last successfully resolved data for the mutation.
    */
   data: TData | undefined;
   /**
-   * The variables object passed to the `mutationFn`.
-   */
-  variables: TVariables | undefined;
-  /**
-   * The error object for the mutation, if an error was encountered.
+   * The error object for the mutation, if the last attempt resulted in an error.
    * - Defaults to `null`.
    */
   error: TError | null;
   /**
-   * A boolean variable derived from `status`.
-   * - `true` if the last mutation attempt resulted in an error.
+   * The number of times the mutation function has failed for the current attempt.
    */
-  isError: boolean;
+  failureCount: number;
   /**
-   * A boolean variable derived from `status`.
-   * - `true` if the mutation is in its initial state prior to executing.
+   * The reason the current attempt failed, as reported by the retryer.
    */
-  isIdle: boolean;
+  failureReason: TError | null;
   /**
-   * A boolean variable derived from `status`.
-   * - `true` if the mutation is currently executing.
+   * Whether the mutation is currently paused (see network mode), or is
+   * waiting for another mutation with the same `scope` to finish.
    */
-  isPending: boolean;
-  /**
-   * A boolean variable derived from `status`.
-   * - `true` if the last mutation attempt was successful.
-   */
-  isSuccess: boolean;
+  isPaused: boolean;
   /**
    * The status of the mutation.
-   * - Will be:
-   *   - `idle` initial status prior to the mutation function executing.
-   *   - `pending` if the mutation is currently executing.
-   *   - `error` if the last mutation attempt resulted in an error.
-   *   - `success` if the last mutation attempt was successful.
    */
   status: MutationStatus;
   /**
-   * The mutation function you can call with variables to trigger the mutation and optionally hooks on additional callback options.
-   * @param variables - The variables object to pass to the `mutationFn`.
-   * @param options.onSuccess - This function will fire when the mutation is successful and will be passed the mutation's result.
-   * @param options.onError - This function will fire if the mutation encounters an error and will be passed the error.
-   * @param options.onSettled - This function will fire when the mutation is either successfully fetched or encounters an error and be passed either the data or error.
-   * @remarks
-   * - If you make multiple requests, `onSuccess` will fire only after the latest call you've made.
-   * - All the callback functions (`onSuccess`, `onError`, `onSettled`) are void functions, and the returned value will be ignored.
+   * The variables the mutation was last called with.
    */
-  mutate: MutateFunction<TData, TError, TVariables, TOnMutateResult>;
+  variables: TVariables | undefined;
   /**
-   * A function to clean the mutation internal state (i.e., it resets the mutation to its initial state).
+   * The timestamp for when the mutation was submitted.
    */
-  reset: () => void;
+  submittedAt: number;
 }
-/**
- * A mutation result in the `idle` state: the mutation hasn't run yet, or was reset.
- */
-interface MutationObserverIdleResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationObserverBaseResult<TData, TError, TVariables, TOnMutateResult> {
-  /**
-   * `undefined`, since the mutation hasn't run.
-   */
-  data: undefined;
-  /**
-   * `undefined`, since the mutation hasn't run.
-   */
-  variables: undefined;
-  /**
-   * `null`, since the mutation hasn't failed.
-   */
-  error: null;
-  /**
-   * `false`, since the mutation hasn't failed.
-   */
-  isError: false;
-  /**
-   * `true`, since the mutation hasn't run yet or was reset.
-   */
-  isIdle: true;
-  /**
-   * `false`, since the mutation isn't running.
-   */
-  isPending: false;
-  /**
-   * `false`, since the mutation hasn't succeeded.
-   */
-  isSuccess: false;
-  /**
-   * `'idle'`, since the mutation hasn't run yet or was reset.
-   */
-  status: 'idle';
+interface FailedAction<TError> {
+  type: 'failed';
+  failureCount: number;
+  error: TError | null;
 }
-/**
- * A mutation result in the `pending` state while the mutation runs.
- */
-interface MutationObserverLoadingResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationObserverBaseResult<TData, TError, TVariables, TOnMutateResult> {
-  /**
-   * `undefined`, since the mutation hasn't succeeded.
-   */
-  data: undefined;
-  /**
-   * The variables passed to `mutate` for this mutation.
-   */
-  variables: TVariables;
-  /**
-   * `null`, since the mutation hasn't failed.
-   */
-  error: null;
-  /**
-   * `false`, since the mutation hasn't failed.
-   */
-  isError: false;
-  /**
-   * `false`, since the mutation has run.
-   */
-  isIdle: false;
-  /**
-   * `true`, since the mutation is running.
-   */
-  isPending: true;
-  /**
-   * `false`, since the mutation hasn't succeeded.
-   */
-  isSuccess: false;
-  /**
-   * `'pending'`, since the mutation is running.
-   */
-  status: 'pending';
+interface PendingAction<TVariables, TOnMutateResult> {
+  type: 'pending';
+  isPaused: boolean;
+  variables?: TVariables;
+  context?: TOnMutateResult;
 }
-/**
- * A mutation result in the `error` state after the mutation failed.
- */
-interface MutationObserverErrorResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationObserverBaseResult<TData, TError, TVariables, TOnMutateResult> {
-  /**
-   * `undefined`, since the mutation hasn't succeeded.
-   */
-  data: undefined;
-  /**
-   * The error the mutation failed with.
-   */
-  error: TError;
-  /**
-   * The variables passed to `mutate` for this mutation.
-   */
-  variables: TVariables;
-  /**
-   * `true`, since the mutation failed.
-   */
-  isError: true;
-  /**
-   * `false`, since the mutation has run.
-   */
-  isIdle: false;
-  /**
-   * `false`, since the mutation isn't running.
-   */
-  isPending: false;
-  /**
-   * `false`, since the mutation hasn't succeeded.
-   */
-  isSuccess: false;
-  /**
-   * `'error'`, since the mutation failed.
-   */
-  status: 'error';
-}
-/**
- * A mutation result in the `success` state after the mutation succeeded.
- */
-interface MutationObserverSuccessResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> extends MutationObserverBaseResult<TData, TError, TVariables, TOnMutateResult> {
-  /**
-   * The data the mutation resolved with.
-   */
+interface SuccessAction<TData> {
+  type: 'success';
   data: TData;
-  /**
-   * `null`, since the mutation hasn't failed.
-   */
-  error: null;
-  /**
-   * The variables passed to `mutate` for this mutation.
-   */
-  variables: TVariables;
-  /**
-   * `false`, since the mutation hasn't failed.
-   */
-  isError: false;
-  /**
-   * `false`, since the mutation has run.
-   */
-  isIdle: false;
-  /**
-   * `false`, since the mutation isn't running.
-   */
-  isPending: false;
-  /**
-   * `true`, since the mutation succeeded.
-   */
-  isSuccess: true;
-  /**
-   * `'success'`, since the mutation succeeded.
-   */
-  status: 'success';
+}
+interface ErrorAction<TError> {
+  type: 'error';
+  error: TError;
+}
+interface PauseAction {
+  type: 'pause';
+}
+interface ContinueAction {
+  type: 'continue';
 }
 /**
- * The result of a `MutationObserver`, and of the hooks built on it like `useMutation`. Narrow it by
- * `status` or the `is*` flags to get the type of each state.
+ * The actions a mutation dispatches to update its state, e.g. when it starts, fails, pauses, or
+ * succeeds.
  */
-type MutationObserverResult<TData = unknown, TError = DefaultError, TVariables = void, TOnMutateResult = unknown> = MutationObserverIdleResult<TData, TError, TVariables, TOnMutateResult> | MutationObserverLoadingResult<TData, TError, TVariables, TOnMutateResult> | MutationObserverErrorResult<TData, TError, TVariables, TOnMutateResult> | MutationObserverSuccessResult<TData, TError, TVariables, TOnMutateResult>;
+type Action<TData, TError, TVariables, TOnMutateResult> = ContinueAction | ErrorAction<TError> | FailedAction<TError> | PendingAction<TVariables, TOnMutateResult> | PauseAction | SuccessAction<TData>;
 /**
- * The options of `new QueryClient()`: the `queryCache` and `mutationCache` to use, and the
- * `defaultOptions` for its queries and mutations.
+ * Represents a single mutation attempt. A `Mutation` holds the mutation's
+ * options, state (data/error/status), and the `MutationObserver`s currently
+ * subscribed to it.
+ *
+ * Instances are created and managed internally by `MutationCache`; application
+ * code typically interacts with mutations indirectly through `QueryClient` or
+ * a framework hook like `useMutation`. Direct access to a `Mutation` instance
+ * is possible via `mutationCache.find()`/`getAll()` for inspecting cache state.
+ * @example
+ * ```ts
+ * const mutationCache = queryClient.getMutationCache()
+ *
+ * const mutation = mutationCache.find({ mutationKey: ['addPost'] })
+ * ```
  */
-interface QueryClientConfig {
-  /** The query cache this client is connected to. A new `QueryCache` is created if not provided. */
-  queryCache?: QueryCache;
+declare class Mutation<TData = unknown, TError = DefaultError, TVariables = unknown, TOnMutateResult = unknown> extends Removable {
+  #private;
+  state: MutationState<TData, TError, TVariables, TOnMutateResult>;
+  options: MutationOptions<TData, TError, TVariables, TOnMutateResult>;
+  readonly mutationId: number;
+  constructor(config: MutationConfig<TData, TError, TVariables, TOnMutateResult>);
   /**
-   * The mutation cache this client is connected to. A new `MutationCache` is created if not
-   * provided.
+   * Replaces the mutation's options and applies their `gcTime`.
+   * @internal
+   * @param options - The new mutation options.
    */
-  mutationCache?: MutationCache;
-  /** Default options for all queries and mutations created through this client. */
-  defaultOptions?: DefaultOptions;
-}
-/**
- * The default options of a `QueryClient`, applied to every query (`queries`), mutation
- * (`mutations`), `hydrate`, and `dehydrate` call unless overridden.
- */
-interface DefaultOptions<TError = DefaultError> {
-  /** Default options applied to every query, unless overridden per-query. */
-  queries?: OmitKeyof<QueryObserverOptions<unknown, TError>, 'suspense' | 'queryKey'>;
-  /** Default options applied to every mutation, unless overridden per-mutation. */
-  mutations?: MutationObserverOptions<unknown, TError, unknown, unknown>;
-  /** Default options used when hydrating queries and mutations; see {@link HydrateOptions}. */
-  hydrate?: HydrateOptions['defaultOptions'];
-  /** Default options used when dehydrating the client's caches; see {@link DehydrateOptions}. */
-  dehydrate?: DehydrateOptions;
-}
-/**
- * Options for cancelling an in-flight fetch, e.g. via `query.cancel()`.
- * They are carried on the {@link CancelledError} that the cancelled fetch rejects with.
- */
-interface CancelOptions {
+  setOptions(options: MutationOptions<TData, TError, TVariables, TOnMutateResult>): void;
   /**
-   * If `true`, the query goes back to the state it had before the fetch started, instead of getting
-   * the cancellation error.
+   * The `meta` object passed in the mutation's options, if any.
+   * @returns The mutation's `meta`, or `undefined` if none was set.
    */
-  revert?: boolean;
+  get meta(): MutationMeta | undefined;
   /**
-   * If `true`, the cancellation error isn't surfaced, e.g. because another fetch replaces the
-   * cancelled one.
+   * Subscribes an observer to the mutation and stops its garbage collection.
+   * @internal
+   * @param observer - The observer to add. Adding an observer that is already subscribed does
+   * nothing.
    */
-  silent?: boolean;
-}
-/**
- * Options for writing data into the cache, e.g. via `queryClient.setQueryData()`.
- * `updatedAt` overrides the timestamp the data is recorded with, which is what staleness is measured from;
- * omit it to use the current time.
- */
-interface SetDataOptions {
+  addObserver(observer: MutationObserver<any, any, any, any>): void;
   /**
-   * The timestamp to record the data with, instead of the current time. Staleness is measured from
-   * it.
+   * Unsubscribes an observer from the mutation.
+   * @internal
+   * @param observer - The observer to remove. Schedules garbage collection if the mutation
+   * is still in the cache.
    */
-  updatedAt?: number;
-}
-/** @inline */
-type NotifyEventType = 'added' | 'removed' | 'updated' | 'observerAdded' | 'observerRemoved' | 'observerResultsUpdated' | 'observerOptionsUpdated';
-/**
- * The base shape of the events that the query and mutation caches send to their listeners.
- */
-interface NotifyEvent {
+  removeObserver(observer: MutationObserver<any, any, any, any>): void;
+  protected optionalRemove(): void;
   /**
-   * The kind of event, e.g. `'added'`, `'removed'`, or `'updated'`.
+   * Resumes a mutation that is currently paused or was restored from a
+   * dehydrated, still-`pending` state.
+   *
+   * - If this mutation has an active retryer (it paused mid-attempt, e.g. due
+   *   to the network mode or scope-based queuing), its retryer is resumed.
+   * - Otherwise, if the mutation's status is still `pending` (e.g. it was
+   *   dehydrated while an attempt was in flight and never got a retryer in
+   *   this instance), `execute` is called again with the last known variables.
+   * - Otherwise the mutation has already settled and this resolves immediately
+   *   without running anything again.
+   * @returns A promise that settles with the resumed mutation: it rejects if the mutation fails.
+   * It resolves immediately if the mutation has already settled.
+   * @see {@link Mutation#execute}
+   * @example
+   * ```ts
+   * // typically driven by reconnect handling, e.g. queryClient.resumePausedMutations()
+   * const mutation = mutationCache.find({ mutationKey: ['addPost'] })
+   * await mutation?.continue()
+   * ```
    */
-  type: NotifyEventType;
+  continue(): Promise<unknown>;
+  /**
+   * Runs the mutation function for the given variables through a retryer, and
+   * drives the mutation's state and lifecycle callbacks through to settlement.
+   *
+   * If this mutation's state is already `pending` when `execute` is called
+   * (i.e. it was restored, still in-flight, from a dehydrated state), the
+   * `onMutate` step is skipped and a `continue` action is dispatched to
+   * unpause it; otherwise a `pending` action is dispatched first, then the
+   * mutation cache's `onMutate` and the mutation's own `onMutate` option are
+   * awaited in that order, and the resulting context is stored.
+   *
+   * The mutation function is then run (subject to `retry`/`retryDelay`/
+   * `networkMode`, and to the mutation cache's scope-based serialization).
+   * On success, the cache's `onSuccess`/`onSettled` callbacks run before the
+   * mutation's own `onSuccess`/`onSettled` options, a `success` action is
+   * dispatched, and the resolved data is returned. On failure, the same
+   * cache-then-option ordering is used for `onError`/`onSettled`, but each of
+   * those four callbacks is individually caught so that a throwing callback
+   * cannot mask the original error; an `error` action is then dispatched and
+   * the original error is re-thrown.
+   * @param variables - The variables passed to the `mutationFn`.
+   * @returns A promise that resolves with the mutation's data, or rejects with its error.
+   * @see {@link Mutation#continue}
+   * @example
+   * ```ts
+   * // Called internally by `MutationObserver.mutate` and `Mutation.continue` —
+   * // applications normally trigger mutations through those, not this method.
+   * const data = await mutation.execute(variables)
+   * ```
+   */
+  execute(variables: TVariables): Promise<TData>;
 }
 type TransformerFn = (data: any) => any;
 /**
@@ -3825,15 +3837,6 @@ interface HydrateOptions {
     mutations?: MutationOptions<unknown, DefaultError, unknown, unknown>;
   };
 }
-/**
- * The `useQueryClient` hook returns the current `QueryClient` instance.
- * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
- * be used.
- * @returns The current `QueryClient` instance.
- * @throws {Error} If no `queryClient` argument is passed and no `QueryClientProvider` is found in the
- * component tree.
- */
-export declare const useQueryClient: (queryClient?: QueryClient) => QueryClient;
 /**
  * The options shared by `useQuery` and `useSuspenseQuery`. Extends {@link QueryObserverOptions} from
  * `@tanstack/query-core` with the `react-query`-specific `subscribed` option.
@@ -4158,14 +4161,16 @@ export declare function queryOptions<TQueryFnData = unknown, TError = DefaultErr
  */
 export declare function queryOptions<TQueryFnData = unknown, TError = DefaultError, TData = TQueryFnData, TQueryKey extends QueryKey = QueryKey>(options: UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey>): UndefinedInitialDataOptions<TQueryFnData, TError, TData, TQueryKey> & QueryKeyWithDataTag<TQueryKey, TQueryFnData, TError>;
 /**
- * This overload is selected when `initialData` is known to be defined, so the resulting `data` is never
- * `undefined` (unless a `select` changes `TData` to include `undefined`).
+ * This overload is selected when `initialData` is known to be defined, so the resulting `data` is typed as never
+ * `undefined` (unless a `select` changes `TData` to include `undefined`). At runtime, `data` is still `undefined`
+ * if `select` throws on its first call.
  * @param options - The {@link DefinedInitialDataOptions} to use — everything you can pass to `useQuery`, with `initialData` known to be defined.
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
  * be used.
- * @returns The current query result, typed so that `status` is `success` — or `error` if a fetch attempt
- * fails while keeping the existing data (`status` never resolves to `pending` in this overload's type,
- * since `initialData` guarantees data upfront). `isSuccess`/`isError` are derived booleans for convenience.
+ * @returns The current query result, typed so that `status` is `success` or `error` (`status` never
+ * resolves to `pending` in this overload's type, since `initialData` guarantees data upfront). `status` is
+ * `error` if the query has an error from a fetch that failed after its retries or if `select` threw, and
+ * `success` otherwise. `isSuccess`/`isError` are derived booleans for convenience.
  * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
  * @example
  * ```tsx
@@ -4198,8 +4203,9 @@ export declare function useQuery<TQueryFnData = unknown, TError = DefaultError, 
  * @param options - The {@link UndefinedInitialDataOptions} to use — everything you can pass to `useQuery`.
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
  * be used.
- * @returns The current query result. `status` is `pending` if there is no cached data to display, `error` if
- * the last fetch attempt failed, or `success` if the query has data to display. `isPending`/`isSuccess`/`isError`
+ * @returns The current query result. `status` is `error` if the query has an error from a fetch that failed
+ * after its retries or if `select` threw, `success` if the query has cached data (even if `select` returns
+ * `undefined`) or data from `placeholderData`, and `pending` otherwise. `isPending`/`isSuccess`/`isError`
  * are derived booleans for convenience.
  * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
  * @example
@@ -4257,8 +4263,9 @@ export declare function useQuery<TQueryFnData = unknown, TError = DefaultError, 
  * @param options - The {@link UseQueryOptions} to use — everything you can pass to `useQuery`.
  * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
  * be used.
- * @returns The current query result. `status` is `pending` if there is no cached data to display, `error` if
- * the last fetch attempt failed, or `success` if the query has data to display. `isPending`/`isSuccess`/`isError`
+ * @returns The current query result. `status` is `error` if the query has an error from a fetch that failed
+ * after its retries or if `select` threw, `success` if the query has cached data (even if `select` returns
+ * `undefined`) or data from `placeholderData`, and `pending` otherwise. `isPending`/`isSuccess`/`isError`
  * are derived booleans for convenience.
  * @see {@link queryOptions} to share these options between `useQuery` and imperative APIs like `queryClient.query`.
  * @example
@@ -4447,6 +4454,15 @@ type DefinedInitialDataInfiniteOptions<TQueryFnData, TError = DefaultError, TDat
    */
   initialData: NonUndefinedGuard<InfiniteData<TQueryFnData, TPageParam>> | (() => NonUndefinedGuard<InfiniteData<TQueryFnData, TPageParam>>);
 };
+/**
+ * The `useQueryClient` hook returns the current `QueryClient` instance.
+ * @param queryClient - Use this to use a custom `QueryClient`. Otherwise, the one from the nearest context will
+ * be used.
+ * @returns The current `QueryClient` instance.
+ * @throws {Error} If no `queryClient` argument is passed and no `QueryClientProvider` is found in the
+ * component tree.
+ */
+export declare const useQueryClient: (queryClient?: QueryClient) => QueryClient;
 /**
  * Unlike queries, mutations are typically used to create/update/delete data or perform server side-effects.
  * `useMutation` is the hook for that.
@@ -21498,8 +21514,7 @@ interface Commands<ReturnType = any> {
     /**
      * Replace the whole document with new content.
      * @param content The new content.
-     * @param emitUpdate Whether to emit an update event.
-     * @param parseOptions Options for parsing the content.
+     * @param options Options for `setContent`.
      * @example editor.commands.setContent('<p>Example text</p>')
      */
     setContent: (
