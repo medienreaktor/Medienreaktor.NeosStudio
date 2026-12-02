@@ -109,6 +109,12 @@ class PreviewController extends ActionController
         return $this->showAction($contentRepositoryId, $workspaceName, $dimensionSpacePoint, $nodeAggregateId);
     }
 
+    /**
+     * CSRF protection is skipped as in the core's NodeController::previewAction():
+     * a form or plugin on the page posts back to this URL and validates its own
+     * token in the sub-request; this action itself changes nothing.
+     */
+    #[Flow\SkipCsrfProtection]
     public function showAction(
         string $contentRepositoryId,
         string $workspaceName,

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Forms work in the preview: a form on the previewed page (Neos.Fusion.Form,
+  PaperTiger) submits to its own URL, and the preview route only accepted
+  GET, so every submit ended in a 404 and nothing was processed or sent.
+  The route now accepts POST, and the action skips the CSRF check like the
+  core's preview does, because the form validates its own token.
+
 ## [2.11.0] - 2026-12-01
 
 ### Added
