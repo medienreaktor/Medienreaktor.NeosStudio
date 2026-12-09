@@ -70,6 +70,7 @@ What Sandstorm.NeosAcl offered on earlier Neos versions, rebuilt for Neos 9. Acc
 - **Several roles**: a user may do what any one of their roles allows. Every operation has to be allowed by a single role; roles are not combined.
 - **In the UI**: pages outside the roles open read-only, with a note on who can extend the role. Actions that aren't allowed are disabled. The document tree shows only the granted branches, plus their ancestors (dimmed) as the way there. If a role change removes the workspace someone is working in, Studio moves them to one they may use.
 - **Enforcement**: writes are checked in the Content Repository itself, so the roles also apply to direct API requests. If a check fails with an error, the write is denied. Reading is restricted per workspace. Pages outside the granted branches are hidden in the UI, but the API does not yet filter them out of node listings and search.
+- **On the command line**: `./flow accessrole:*` manages roles where there is no browser, and moves a whole setup between installations, see [Access roles on the command line](#access-roles-on-the-command-line).
 
 ### Users and settings
 
@@ -745,6 +746,49 @@ npm run build      # outputs to Resources/Public/Studio/ (committed to the repo)
 ```
 
 Open `/neos/studio` and log in with your Neos backend account. That's it — Studio lazily provisions its own OAuth client on first load; there is nothing to configure.
+
+## Access roles on the command line
+
+Everything the role editor does, `./flow accessrole:*` does too, through the same checks as the API. Roles are addressed by their identifier, users by their backend username, sites, workspaces and dimension values by their names. `./flow help accessrole:<command>` explains each one.
+
+```sh
+./flow accessrole:list
+./flow accessrole:show uk-editors
+
+./flow accessrole:create "UK editors" --sites site-uk --members "jane,john" \
+    --workspaces live,english --dimensions "language:en" --withhold deleteNodes
+./flow accessrole:setsites uk-editors site-uk,site-ie          # "" for every site
+./flow accessrole:setworkspaces uk-editors english             # "" for every workspace
+./flow accessrole:setdimension uk-editors language en,en_GB    # "" for every value
+./flow accessrole:setcapabilities uk-editors --withhold moveNodes --publish-to-live no --personal-workspace yes
+./flow accessrole:allow uk-editors <node-id>                   # --only-this-page leaves the sub-pages out
+./flow accessrole:deny uk-editors <node-id>
+./flow accessrole:removerule uk-editors <node-id>
+./flow accessrole:addmember uk-editors "j*"                    # * and ? as in user:addrole
+./flow accessrole:removemember uk-editors john
+./flow accessrole:setlabel uk-editors "UK and Ireland editors"
+./flow accessrole:setdescription uk-editors "Landing pages of the UK site"
+./flow accessrole:deactivate uk-editors                        # and activate
+./flow accessrole:delete uk-editors
+```
+
+A name that doesn't exist is refused: a site, a workspace (personal workspaces are a switch of their own, `--personal-workspace`), a dimension value or a page. Lists are comma separated; dimensions are `dimension:value,value`, several of them separated by `;`. Commands that check workspaces, dimensions or pages take `--content-repository` (default `default`).
+
+### Moving a setup to another installation
+
+Set up the roles where it is convenient, then export them and import the file elsewhere:
+
+```sh
+./flow accessrole:export --file access-roles.yaml
+
+# on the other installation
+./flow accessrole:import access-roles.yaml --dry-run   # what would change
+./flow accessrole:import access-roles.yaml             # --prune also deletes roles the file doesn't have
+```
+
+The file is YAML: each role under its identifier, with label, description, whether it is active, its constraints in the shape the API uses, and its members by backend username. Page-tree rules keep the pages' node aggregate IDs and carry their title and path for the reader. The import matches roles by identifier, creates the missing ones and brings the others in line; members, sites, workspaces, dimension values and pages have to exist on the target. It is all or nothing: one problem anywhere and nothing is imported, with every problem listed. An import of a file that matches changes nothing, so the dry run shows whether two installations agree.
+
+The file names users: keep it where personal data may be kept, not in the repository.
 
 ## The realtime sidecar (optional)
 

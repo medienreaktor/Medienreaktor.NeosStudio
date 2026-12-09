@@ -7,10 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Access roles on the command line: `./flow accessrole:list`, `show`,
+  `create`, `setlabel`, `setdescription`, `setsites`, `setworkspaces`,
+  `setdimension`, `setcapabilities`, `allow`, `deny`, `removerule`,
+  `addmember`, `removemember`, `activate`, `deactivate` and `delete`.
+  Roles are addressed by identifier and users by backend username, with
+  `*` and `?` for several users as in `user:addrole`. A site, workspace,
+  dimension value or page that doesn't exist is refused instead of
+  becoming a role that silently allows nothing.
+- `./flow accessrole:export` and `./flow accessrole:import` move a whole
+  access role setup between installations as one YAML file. The import
+  matches roles by identifier, shows what would change with `--dry-run`,
+  deletes roles the file doesn't have with `--prune`, and is all or
+  nothing: one problem anywhere and nothing is imported.
+
 ### Changed
 
-- The access role API creates, changes and deletes roles through one
-  service, ready for other callers to accept and refuse the same roles.
+- The access role API and the command line create, change and delete
+  roles through one service, so both accept and refuse the same roles.
   The API's responses are unchanged.
 
 ## [2.11.2] - 2026-12-02
