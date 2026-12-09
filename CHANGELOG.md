@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-09
+
 ### Added
 
 - Access roles on the command line: `./flow accessrole:list`, `show`,
@@ -1768,7 +1770,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in `Resources/Private/StudioApi`. A plugin bundle is loaded through a single
   `Medienreaktor.NeosStudio.plugins` entry in `Settings.yaml`.
 
-[Unreleased]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.11.2...HEAD
+[Unreleased]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.12.0...HEAD
+[2.12.0]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.11.2...2.12.0
 [2.11.2]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.11.1...2.11.2
 [2.11.1]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.11.0...2.11.1
 [2.11.0]: https://github.com/medienreaktor/Medienreaktor.NeosStudio/compare/2.10.1...2.11.0
