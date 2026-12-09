@@ -365,12 +365,18 @@ class StudioController extends ActionController
         $client = $this->clientRepository->findOneByClientIdentifier(self::CLIENT_IDENTIFIER);
         $scopes = $this->scopes();
 
-        // Keep the redirect URI and the allowed scopes in sync: dev domains
-        // change, and newly registered scopes must propagate to the existing
-        // first-party client or the Studio can never request them. The client
-        // is immutable, so a change replaces it.
+        // Keep the redirect URIs and the allowed scopes in sync: a domain the
+        // Studio is opened on for the first time has to be allowed, and newly
+        // registered scopes must propagate to the existing first-party client
+        // or the Studio can never request them. The client is immutable, so a
+        // change replaces it - keeping the domains it knew: a multi-site
+        // installation serves the Studio on every site's domain, and a client
+        // that only knew the latest one would fail the sign-in of everyone
+        // working on another.
+        $redirectUris = [$redirectUri];
         if ($client !== null) {
             $redirectUriChanged = !in_array($redirectUri, $client->getRedirectUris(), true);
+            $redirectUris = array_values(array_unique([...$client->getRedirectUris(), $redirectUri]));
             $scopesChanged = $client->getScopes() !== $scopes;
             if (!$redirectUriChanged && !$scopesChanged) {
                 return;
@@ -383,7 +389,7 @@ class StudioController extends ActionController
             self::CLIENT_IDENTIFIER,
             'Neos Studio',
             null, // public client, PKCE only
-            [$redirectUri],
+            $redirectUris,
             ['authorization_code', 'refresh_token'],
             $scopes,
             true, // first-party: skip consent

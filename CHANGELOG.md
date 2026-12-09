@@ -29,6 +29,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   roles through one service, so both accept and refuse the same roles.
   The API's responses are unchanged.
 
+### Fixed
+
+- On a multi-site installation the Studio signs in on every site's
+  domain. Opening it on a domain replaced its OAuth client with one that
+  only allowed that domain, so editors on two domains kept taking it from
+  each other and a sign-in in between failed. The client now keeps every
+  domain it was opened on.
+
 ## [2.11.2] - 2026-12-02
 
 ### Changed
