@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The access role API creates, changes and deletes roles through one
+  service, ready for other callers to accept and refuse the same roles.
+  The API's responses are unchanged.
+
 ## [2.11.2] - 2026-12-02
 
 ### Changed

@@ -18,13 +18,14 @@ use Medienreaktor\NeosStudio\Endpoint\AccessRoles\Schema\AccessRoleListing;
 use Medienreaktor\NeosStudio\Endpoint\AccessRoles\Schema\AccessRoleListingMeta;
 use Medienreaktor\NeosStudio\Security\StudioScopes;
 use Medienreaktor\NeosStudio\Service\AccessControlService;
+use Medienreaktor\NeosStudio\Service\AccessRoleManager;
+use Medienreaktor\NeosStudio\Service\Exception\AccessRoleIdentifierIsTaken;
+use Medienreaktor\NeosStudio\Service\Exception\AccessRoleIsInvalid;
 use Neos\Api\Security\ApiAuthContextProvider;
 use Neos\Api\Shared\Response\Conflict;
 use Neos\Api\Shared\Response\NotFound;
 use Neos\Api\Shared\Response\UnprocessableContent;
-use Neos\Flow\Utility\Algorithms;
 use Neos\Neos\Domain\Model\UserId;
-use Neos\Neos\Domain\Service\UserService;
 use Neos\OpenApi\Attributes\Operation;
 use Neos\OpenApi\Attributes\RequestBody;
 use Psr\Http\Message\ServerRequestInterface;
@@ -43,7 +44,7 @@ final readonly class AccessRoles
     public function __construct(
         private AccessRoleRepository $accessRoleRepository,
         private AccessControlService $accessControlService,
-        private UserService $userService,
+        private AccessRoleManager $accessRoleManager,
     ) {
     }
 
@@ -91,34 +92,25 @@ final readonly class AccessRoles
     ): AccessRoleCreated|Conflict|UnprocessableContent {
         // AccessRoleCreate only validated the body, maps schematic can't build
         $values = self::body($request);
-        $label = trim((string)$values['label']);
-        if ($label === '') {
-            return UnprocessableContent::because('The label must not be empty');
-        }
-        $identifier = Model\AccessRole::identifierFromLabel(
-            isset($values['identifier']) && trim((string)$values['identifier']) !== '' ? (string)$values['identifier'] : $label,
-        );
-        if ($this->accessRoleRepository->findByIdentifier($identifier) !== null) {
-            return Conflict::because(sprintf('There is an access role with the identifier %s already', $identifier));
-        }
-        $members = $this->members($values['memberUserIds'] ?? []);
+        $members = self::userIds($values['memberUserIds'] ?? []);
         if ($members instanceof UnprocessableContent) {
             return $members;
         }
-        $now = new \DateTimeImmutable();
-        $role = new Model\AccessRole(
-            Algorithms::generateUUID(),
-            $identifier,
-            $label,
-            trim((string)($values['description'] ?? '')),
-            isset($values['constraints']) ? Model\AccessRoleConstraints::fromArray($values['constraints']) : Model\AccessRoleConstraints::unrestricted(),
-            (bool)($values['active'] ?? true),
-            $now,
-            $now,
-        );
-        $this->accessRoleRepository->add($role);
-        $this->accessRoleRepository->setMembers($role->id, $members);
-        return new AccessRoleCreated(AccessRole::from($role, $members));
+        try {
+            $role = $this->accessRoleManager->create(
+                (string)$values['label'],
+                isset($values['identifier']) ? (string)$values['identifier'] : null,
+                (string)($values['description'] ?? ''),
+                isset($values['constraints']) ? Model\AccessRoleConstraints::fromArray($values['constraints']) : null,
+                (bool)($values['active'] ?? true),
+                $members,
+            );
+        } catch (AccessRoleIdentifierIsTaken $e) {
+            return Conflict::because($e->getMessage());
+        } catch (AccessRoleIsInvalid $e) {
+            return UnprocessableContent::because($e->problems[0] ?? $e->getMessage());
+        }
+        return new AccessRoleCreated(AccessRole::from($role, $this->accessRoleRepository->findMemberUserIds($role->id)));
     }
 
     #[Operation(
@@ -161,30 +153,23 @@ final readonly class AccessRoles
         }
         // AccessRoleUpdate only validated the body, maps schematic can't build
         $values = self::body($request);
-        if (isset($values['label']) && trim((string)$values['label']) === '') {
-            return UnprocessableContent::because('The label must not be empty');
-        }
-        $members = isset($values['memberUserIds'])
-            ? $this->members($values['memberUserIds'])
-            : $this->accessRoleRepository->findMemberUserIds($role->id);
+        $members = isset($values['memberUserIds']) ? self::userIds($values['memberUserIds']) : null;
         if ($members instanceof UnprocessableContent) {
             return $members;
         }
-        $updated = new Model\AccessRole(
-            $role->id,
-            $role->identifier,
-            isset($values['label']) ? trim((string)$values['label']) : $role->label,
-            isset($values['description']) ? trim((string)$values['description']) : $role->description,
-            isset($values['constraints']) ? Model\AccessRoleConstraints::fromArray($values['constraints']) : $role->constraints,
-            isset($values['active']) ? (bool)$values['active'] : $role->active,
-            $role->createdAt,
-            new \DateTimeImmutable(),
-        );
-        $this->accessRoleRepository->update($updated);
-        if (isset($values['memberUserIds'])) {
-            $this->accessRoleRepository->setMembers($updated->id, $members);
+        try {
+            $updated = $this->accessRoleManager->update(
+                $role,
+                isset($values['label']) ? (string)$values['label'] : null,
+                isset($values['description']) ? (string)$values['description'] : null,
+                isset($values['constraints']) ? Model\AccessRoleConstraints::fromArray($values['constraints']) : null,
+                isset($values['active']) ? (bool)$values['active'] : null,
+                $members,
+            );
+        } catch (AccessRoleIsInvalid $e) {
+            return UnprocessableContent::because($e->problems[0] ?? $e->getMessage());
         }
-        return AccessRole::from($updated, $members);
+        return AccessRole::from($updated, $this->accessRoleRepository->findMemberUserIds($updated->id));
     }
 
     #[Operation(
@@ -205,12 +190,16 @@ final readonly class AccessRoles
         if (!$role instanceof Model\AccessRole) {
             return $role;
         }
-        $userIds = $this->members($members->userIds);
+        $userIds = self::userIds($members->userIds);
         if ($userIds instanceof UnprocessableContent) {
             return $userIds;
         }
-        $this->accessRoleRepository->setMembers($role->id, $userIds);
-        return AccessRole::from($role, $userIds);
+        try {
+            $this->accessRoleManager->setMembers($role, $userIds);
+        } catch (AccessRoleIsInvalid $e) {
+            return UnprocessableContent::because($e->problems[0] ?? $e->getMessage());
+        }
+        return AccessRole::from($role, $this->accessRoleRepository->findMemberUserIds($role->id));
     }
 
     #[Operation(
@@ -229,7 +218,7 @@ final readonly class AccessRoles
         if (!$role instanceof Model\AccessRole) {
             return $role;
         }
-        $this->accessRoleRepository->remove($role->id);
+        $this->accessRoleManager->delete($role);
         return null;
     }
 
@@ -240,29 +229,23 @@ final readonly class AccessRoles
     }
 
     /**
-     * Existing users without a bypass role: a role would have no effect on
-     * those
+     * The members as user IDs; whether they exist and may be members at all
+     * is the AccessRoleManager's to decide
      *
      * @param mixed $userIds the user IDs, validated by the body's schema
-     * @return list<string>|UnprocessableContent
+     * @return list<UserId>|UnprocessableContent
      */
-    private function members(mixed $userIds): array|UnprocessableContent
+    private static function userIds(mixed $userIds): array|UnprocessableContent
     {
-        $bypassRoles = $this->accessControlService->bypassRoles();
         $members = [];
         foreach (is_array($userIds) ? $userIds : [] as $userId) {
-            $user = $this->userService->findUserById(UserId::fromString((string)$userId));
-            if ($user === null) {
+            try {
+                $members[] = UserId::fromString((string)$userId);
+            } catch (\InvalidArgumentException) {
                 return UnprocessableContent::because(sprintf('There is no user with the ID %s', $userId));
             }
-            foreach ($this->userService->getAllRoles($user) as $role) {
-                if (in_array($role->getIdentifier(), $bypassRoles, true)) {
-                    return UnprocessableContent::because(sprintf('%s has the role %s, which access roles don\'t apply to', $user->getLabel(), $role->getIdentifier()));
-                }
-            }
-            $members[] = (string)$userId;
         }
-        return array_values(array_unique($members));
+        return $members;
     }
 
     /**
