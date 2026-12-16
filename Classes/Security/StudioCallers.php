@@ -59,7 +59,7 @@ final class StudioCallers
      */
     public function userOf(ApiCaller $caller): ?Model\User
     {
-        return $this->workspaceResolver->userOf($caller->account);
+        return $caller->user;
     }
 
     /**
@@ -75,7 +75,7 @@ final class StudioCallers
     public function permissionsOf(ApiCaller $caller, SharedModel\ContentRepository\ContentRepositoryId $contentRepositoryId, SharedModel\Workspace\WorkspaceName $workspaceName): Model\WorkspacePermissions
     {
         return $this->permissions[$caller->account->getAccountIdentifier() . '|' . $contentRepositoryId->value . '|' . $workspaceName->value]
-            ??= $this->workspaceResolver->permissionsOf($contentRepositoryId, $workspaceName, $caller->account);
+            ??= $this->workspaceResolver->permissionsOf($contentRepositoryId, $workspaceName, $caller);
     }
 
     /**

@@ -6,7 +6,7 @@
   "require": {
     "php": "^8.4",
     "neos/neos": "^9.2",
-    "medienreaktor/neos-api": "^2.0",
+    "medienreaktor/neos-api": "^2.0.8",
     "medienreaktor/neos-oauth": "^0.1"
   },
   "require-dev": {

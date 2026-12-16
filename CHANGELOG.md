@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Requires `medienreaktor/neos-api` ^2.0.8 (was ^2.0).
+
+### Fixed
+
+- **Studio works with Neos.Api 2.0.8.** Every Studio API call failed there with
+  "Call to undefined method WorkspaceResolver::userOf()", and the Studio hung
+  on loading the sites: Neos.Api 2.0.8 had removed that method and changed
+  `permissionsOf()` to take the `ApiCaller`. The Studio now takes the user
+  from the `ApiCaller` and passes it on. Neos.Api 2.0.9 restores the old
+  interface as well, for Studio 2.12 and older.
+
 ## [2.12.0] - 2026-12-09
 
 ### Added
