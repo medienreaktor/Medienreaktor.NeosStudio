@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { DOCUMENT_NODE_TYPE, searchNodes } from '@/api/neos/endpoints/nodes'
 import { isOfType, type NodeTypeMap } from '@/api/neos/endpoints/nodeTypes'
@@ -7,6 +6,7 @@ import type { Node, NodeAddress } from '@/api/neos/schema'
 import type { EffectiveAccess } from '@/api/studio/schema'
 import { nodeAccessState } from '@/features/access/rules'
 import { useAccess } from '@/features/access/useAccess'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
 
 /**
  * The labels of the documents from the site down to a search hit, the hit's
@@ -59,11 +59,7 @@ export function useDocumentSearch(
   { minLength = 1, enabled = true }: { minLength?: number; enabled?: boolean },
 ) {
   const access = useAccess()
-  const [debouncedTerm, setDebouncedTerm] = useState('')
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedTerm(term.trim()), 300)
-    return () => clearTimeout(timer)
-  }, [term])
+  const debouncedTerm = useDebouncedValue(term.trim(), 300)
 
   const active =
     enabled && siteNode !== null && debouncedTerm.length >= minLength

@@ -5,6 +5,7 @@ import {
   useQuery,
 } from '@tanstack/react-query'
 import { fetchQueryOrNull, queryClient } from '@/app/queryClient'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError, isConflict, isNotFound } from '../../http/errors'
 import { api, apiUpload, unwrap } from '../client'
 import { neosKeys } from '../keys'
@@ -76,6 +77,9 @@ export function tagFilterApplies(filter: AssetListFilter): boolean {
 
 const PAGE_SIZE = 40
 
+/** How long the search term has to stay unchanged before it is searched. */
+const SEARCH_DEBOUNCE_MS = 300
+
 /**
  * The listAssets query of a page of the filtered list. Neos.Api refuses a sort
  * for a source that can't sort, so it is left out for those.
@@ -120,10 +124,18 @@ function assetListQuery(
  * list subscribes again.
  */
 export function useAssets(
-  filter: AssetListFilter,
+  typedFilter: AssetListFilter,
   enabled = true,
   { subscribed }: { subscribed?: boolean } = {},
 ) {
+  // The search goes out once the typing pauses for SEARCH_DEBOUNCE_MS, not
+  // per keystroke; clearing it lists everything again at once.
+  const typedSearch = typedFilter.search.trim()
+  const debouncedSearch = useDebouncedValue(typedSearch, SEARCH_DEBOUNCE_MS)
+  const filter: AssetListFilter = {
+    ...typedFilter,
+    search: typedSearch === '' ? '' : debouncedSearch,
+  }
   // Whether the source sorts is only known from the source list - the local
   // Neos source always does, other sources wait for the list.
   const sources = useAssetSources(

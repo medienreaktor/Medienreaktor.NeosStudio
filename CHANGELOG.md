@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The Media Library and the asset picker of the link dialog search once the
+  typing pauses for 300 ms, as the document search does, instead of sending
+  a request for every keystroke. Clearing the search lists all assets again
+  at once.
+
 ### Fixed
 
 - The hour and minute fields of the date and time editor show both digits
