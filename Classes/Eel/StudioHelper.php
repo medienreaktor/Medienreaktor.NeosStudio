@@ -6,6 +6,7 @@ namespace Medienreaktor\NeosStudio\Eel;
 
 use Neos\ContentRepository\Core\Feature\SubtreeTagging\Dto\SubtreeTag;
 use Neos\ContentRepository\Core\NodeType\NodeType;
+use Neos\ContentRepository\Core\Projection\ContentGraph\Filter\FindAncestorNodesFilter;
 use Neos\ContentRepository\Core\Projection\ContentGraph\Node;
 use Neos\ContentRepository\Core\SharedModel\Node\NodeAggregateClassification;
 use Neos\ContentRepositoryRegistry\ContentRepositoryRegistry;
@@ -16,6 +17,7 @@ use Neos\Flow\I18n\Translator;
 use Neos\Flow\Mvc\ActionRequest;
 use Neos\Flow\Persistence\PersistenceManagerInterface;
 use Neos\Neos\Domain\Service\NodeTypeNameFactory;
+use Neos\Neos\Fusion\MenuItem;
 use Neos\Neos\Service\UserService;
 
 /**
@@ -99,6 +101,52 @@ class StudioHelper implements ProtectedContextAwareInterface
     public function isHidden(Node $node): bool
     {
         return $node->tags->withoutInherited()->contain(SubtreeTag::disabled());
+    }
+
+    /**
+     * The menu items without the hidden pages - hidden themselves or below a
+     * hidden page - except the document and its ancestors, nested items
+     * included. The Studio preview and share links render with hidden pages
+     * so that a hidden page can be previewed at all, and the site's menus
+     * read through the same subgraph; this keeps them as visitors will see
+     * them, with the previewed page in its place.
+     *
+     * @param array<int, MenuItem> $items
+     * @return array<int, MenuItem>
+     */
+    public function withoutHiddenPages(array $items, Node $documentNode): array
+    {
+        $trail = [$documentNode->aggregateId->value => true];
+        $ancestors = $this->contentRepositoryRegistry->subgraphForNode($documentNode)
+            ->findAncestorNodes($documentNode->aggregateId, FindAncestorNodesFilter::create());
+        foreach ($ancestors as $ancestor) {
+            $trail[$ancestor->aggregateId->value] = true;
+        }
+        return self::menuItemsWithout($items, $trail);
+    }
+
+    /**
+     * @param array<int, MenuItem> $items
+     * @param array<string, true> $trail the aggregate IDs to keep even if hidden
+     * @return array<int, MenuItem>
+     */
+    private static function menuItemsWithout(array $items, array $trail): array
+    {
+        $kept = [];
+        foreach ($items as $item) {
+            if ($item->node->tags->contain(SubtreeTag::disabled()) && !isset($trail[$item->node->aggregateId->value])) {
+                continue;
+            }
+            $kept[] = $item->children === [] ? $item : new MenuItem(
+                $item->node,
+                $item->state,
+                $item->label,
+                $item->menuLevel,
+                self::menuItemsWithout($item->children, $trail),
+                $item->uri,
+            );
+        }
+        return $kept;
     }
 
     /**

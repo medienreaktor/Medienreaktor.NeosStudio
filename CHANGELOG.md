@@ -16,6 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Hidden pages no longer show in the site's menus in the preview and in
+  share links.** Since 1.17.10 both render with hidden pages, so that a
+  hidden page can be previewed, and the menus read through the same view:
+  every hidden page appeared in the navigation, and anyone with a share link
+  could read the titles of unpublished pages there. `Neos.Neos:MenuItems`
+  now leaves them out in the frontend mode, except the previewed page and
+  its ancestors. The editing modes still show them, as the classic UI does.
+  Menus a site builds with FlowQuery instead of `Neos.Neos:MenuItems` keep
+  showing them and need a filter of their own.
 - The hour and minute fields of the date and time editor show both digits
   again. They had a fixed width that the dropdown's padding and chevron
   filled almost completely, so 14 o'clock showed as "1"; they now take the

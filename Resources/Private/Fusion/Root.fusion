@@ -123,3 +123,16 @@ prototype(Neos.Neos:Page) {
 prototype(Neos.Fusion:GlobalCacheIdentifiers) {
   studioPreview = ${MedienreaktorStudio.isStudioRender(request)}
 }
+
+# The preview and share links render with hidden pages, so that a hidden page
+# can be previewed at all - and the site's menus read through the same
+# subgraph. In the frontend mode they leave out the hidden pages again, except
+# the previewed page and its ancestors, and look as visitors will see them;
+# share links go to people outside the backend, who shouldn't learn the titles
+# of unpublished pages from the navigation. The editing modes keep them, as
+# the classic UI does. Menus built from FlowQuery instead of
+# Neos.Neos:MenuItems need the same filter in the site.
+prototype(Neos.Neos:MenuItems) {
+  @process.studioWithoutHiddenPages = ${MedienreaktorStudio.withoutHiddenPages(value, documentNode)}
+  @process.studioWithoutHiddenPages.@if.studioFrontend = ${MedienreaktorStudio.isStudioRender(request) && !renderingMode.isEdit}
+}
