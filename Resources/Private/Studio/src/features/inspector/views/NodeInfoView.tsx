@@ -2,7 +2,7 @@ import { parseDimensionSpacePoint, type Node } from '@/api/neos/schema'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { copyText } from '@/lib/clipboard'
-import { translate as t } from '@/lib/i18n'
+import { interfaceLocale, translate as t } from '@/lib/i18n'
 import type { InspectorViewComponent } from './registry'
 
 export const NODE_INFO_VIEW = 'Neos.Neos/Inspector/Views/NodeInfoView'
@@ -30,7 +30,7 @@ function serializedNodeAddress(node: Node): string {
 export const NodeInfoView: InspectorViewComponent = ({ node }) => {
   const dateText = (value: string | null | undefined): string =>
     value
-      ? new Date(value).toLocaleString()
+      ? new Date(value).toLocaleString(interfaceLocale)
       : t('view.unavailable', 'unavailable')
 
   const copyNodeType = (event: React.MouseEvent<HTMLElement>) => {

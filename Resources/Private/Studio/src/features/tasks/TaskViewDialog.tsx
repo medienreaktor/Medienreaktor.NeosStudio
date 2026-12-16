@@ -21,19 +21,21 @@ import {
   presenceColor,
   presenceInitials,
 } from '@/features/collaboration/presenceColors'
-import { translate as t } from '@/lib/i18n'
+import { interfaceLocale, translate as t } from '@/lib/i18n'
 import { taskStatusColor } from './status'
 
 /** "5 min ago"-style timestamp; older than a week reads as a plain date. */
 function timeAgo(iso: string): string {
   const seconds = (Date.now() - new Date(iso).getTime()) / 1000
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+  const format = new Intl.RelativeTimeFormat(interfaceLocale, {
+    numeric: 'auto',
+  })
   if (seconds < 60) return format.format(0, 'minute')
   if (seconds < 3600) return format.format(-Math.floor(seconds / 60), 'minute')
   if (seconds < 86400) return format.format(-Math.floor(seconds / 3600), 'hour')
   if (seconds < 604800)
     return format.format(-Math.floor(seconds / 86400), 'day')
-  return new Date(iso).toLocaleDateString()
+  return new Date(iso).toLocaleDateString(interfaceLocale)
 }
 
 function statusLabel(status: TaskStatus): string {
@@ -229,7 +231,9 @@ function TaskComments({ workspaceName }: { workspaceName: string | null }) {
               </div>
               <div
                 className="mt-0.5 type-caption text-muted-foreground"
-                title={new Date(comment.createdAt).toLocaleString()}
+                title={new Date(comment.createdAt).toLocaleString(
+                  interfaceLocale,
+                )}
               >
                 {timeAgo(comment.createdAt)}
               </div>

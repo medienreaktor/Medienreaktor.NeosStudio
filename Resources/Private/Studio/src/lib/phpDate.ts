@@ -72,8 +72,12 @@ export function pad(value: number): string {
   return String(value).padStart(2, '0')
 }
 
-/** Render a Date with a PHP date() format string - the common subset the inspector needs. */
-export function phpFormat(date: Date, format: string): string {
+/**
+ * Render a Date with a PHP date() format string - the common subset the
+ * inspector needs. Month and weekday names are in `locale` (BCP 47), the
+ * browser's when omitted.
+ */
+export function phpFormat(date: Date, format: string, locale?: string): string {
   let out = ''
   for (let i = 0; i < format.length; i++) {
     const char = format.charAt(i)
@@ -81,16 +85,24 @@ export function phpFormat(date: Date, format: string): string {
       out += format[++i] ?? ''
       continue
     }
-    out += formatToken(char, date)
+    out += formatToken(char, date, locale)
   }
   return out
 }
 
-function intl(date: Date, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(undefined, options).format(date)
+function intl(
+  date: Date,
+  options: Intl.DateTimeFormatOptions,
+  locale: string | undefined,
+): string {
+  return new Intl.DateTimeFormat(locale, options).format(date)
 }
 
-function formatToken(char: string, date: Date): string {
+function formatToken(
+  char: string,
+  date: Date,
+  locale: string | undefined,
+): string {
   const hours = date.getHours()
   switch (char) {
     case 'd':
@@ -98,9 +110,9 @@ function formatToken(char: string, date: Date): string {
     case 'j':
       return String(date.getDate())
     case 'D':
-      return intl(date, { weekday: 'short' })
+      return intl(date, { weekday: 'short' }, locale)
     case 'l':
-      return intl(date, { weekday: 'long' })
+      return intl(date, { weekday: 'long' }, locale)
     case 'N':
       return String(((date.getDay() + 6) % 7) + 1)
     case 'w':
@@ -108,9 +120,9 @@ function formatToken(char: string, date: Date): string {
     case 'S':
       return ordinalSuffix(date.getDate())
     case 'F':
-      return intl(date, { month: 'long' })
+      return intl(date, { month: 'long' }, locale)
     case 'M':
-      return intl(date, { month: 'short' })
+      return intl(date, { month: 'short' }, locale)
     case 'm':
       return pad(date.getMonth() + 1)
     case 'n':

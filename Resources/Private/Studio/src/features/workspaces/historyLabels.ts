@@ -1,5 +1,5 @@
 import type { WorkspacePendingStep } from './pendingSteps'
-import { translate as t } from '@/lib/i18n'
+import { interfaceLocale, translate as t } from '@/lib/i18n'
 
 /**
  * Human labels for the pending-history vocabulary: the ESCR event types the
@@ -400,5 +400,5 @@ export function relativeTime(iso: string): string {
   const hours = Math.round(minutes / 60)
   if (hours < 24)
     return t('workspaceGraph.time.hoursAgo', '{0}h ago', [String(hours)])
-  return new Date(iso).toLocaleDateString()
+  return new Date(iso).toLocaleDateString(interfaceLocale)
 }

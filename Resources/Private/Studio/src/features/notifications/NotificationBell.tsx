@@ -19,7 +19,7 @@ import {
 import { toast } from '@/components/ui/toast'
 import { requestPanelReveal } from '@/features/panels/reveal'
 import { requestTaskFocus } from '@/features/tasks/focus'
-import { translate as t } from '@/lib/i18n'
+import { interfaceLocale, translate as t } from '@/lib/i18n'
 
 /**
  * The notification bell in the sidebar header, next to the user menu. Only
@@ -163,7 +163,7 @@ function NotificationRow({
           </span>
         )}
         <span className="mt-0.5 block type-caption text-muted-foreground">
-          {new Date(notification.createdAt).toLocaleString()}
+          {new Date(notification.createdAt).toLocaleString(interfaceLocale)}
         </span>
       </span>
     </DropdownMenuItem>

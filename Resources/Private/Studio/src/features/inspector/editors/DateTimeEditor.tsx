@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { plainEditorOption } from '@/features/inspector/inspectorSchema'
-import { translate as t } from '@/lib/i18n'
+import { interfaceLocale, translate as t } from '@/lib/i18n'
 import {
   addMonths,
   isSameDay,
@@ -133,7 +133,7 @@ export const DateTimeEditor: PropertyEditorComponent = ({
         >
           <i className="fas fa-calendar text-muted-foreground" aria-hidden />
           {date ? (
-            phpFormat(date, format)
+            phpFormat(date, format, interfaceLocale)
           ) : (
             <span className="text-muted-foreground">{placeholder}</span>
           )}
@@ -217,7 +217,7 @@ function MonthCalendar({
   const days = useMemo(() => monthGrid(viewMonth), [viewMonth])
   const monthLabel = useMemo(
     () =>
-      new Intl.DateTimeFormat(undefined, {
+      new Intl.DateTimeFormat(interfaceLocale, {
         month: 'long',
         year: 'numeric',
       }).format(viewMonth),
@@ -352,7 +352,9 @@ const HOURS = Array.from({ length: 24 }, (_, i) => i)
 
 /** Localized Monday-first weekday initials (2024-01-01 is a Monday). */
 const WEEKDAY_LABELS = (() => {
-  const formatter = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
+  const formatter = new Intl.DateTimeFormat(interfaceLocale, {
+    weekday: 'short',
+  })
   return Array.from({ length: 7 }, (_, i) =>
     formatter.format(new Date(2024, 0, 1 + i)),
   )

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Dates and times follow the interface language instead of the browser's:
+  the calendar of the date and time editor, the date property values in the
+  inspector, and the dates of tasks, notifications, share links, the
+  workspace history, node info, the time series view and the Media Library.
+  A German interface in an English browser showed "Mon, Tue" and
+  "11/18/2026".
+
 ## [2.14.0] - 2026-12-16
 
 ### Changed

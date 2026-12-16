@@ -1,5 +1,5 @@
 import type { AssetType } from '@/api/neos/schema'
-import { translate as t } from '@/lib/i18n'
+import { interfaceLocale, translate as t } from '@/lib/i18n'
 
 /** Human-readable file size, e.g. 1536 -> "1.5 KB". */
 export function formatBytes(bytes: number): string {
@@ -17,7 +17,7 @@ export function formatBytes(bytes: number): string {
 export function formatDate(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString(interfaceLocale, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -44,7 +44,7 @@ export function assetTypeLabel(type: AssetType): string {
 export function formatDateTime(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString(interfaceLocale, {
     dateStyle: 'medium',
     timeStyle: 'short',
   })

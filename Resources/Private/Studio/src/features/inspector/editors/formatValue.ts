@@ -11,6 +11,7 @@ import {
   nodeTypeLabel,
   plainEditorOption,
 } from '@/features/inspector/inspectorSchema'
+import { interfaceLocale } from '@/lib/i18n'
 import { useRegistry } from '@/lib/registry'
 import {
   propertyEditorRegistry,
@@ -20,6 +21,7 @@ import {
 import { createValueFormatters, plainFormattedValue } from './valueFormatters'
 
 export const builtinValueFormatters = createValueFormatters({
+  locale: interfaceLocale,
   option: plainEditorOption,
   humanizeLabel,
   fallbackSubgraph: editingSubgraph,

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { translate as t } from '@/lib/i18n'
+import { interfaceLocale, translate as t } from '@/lib/i18n'
 import { DataSourceWidget } from './DataSourceWidget'
 import { dataCollection, dataPath } from './dataPath'
 import type { InspectorViewComponent } from './registry'
@@ -75,16 +75,16 @@ function formatTime(time: number, interval: string): string {
       return `Q${Math.floor(date.getMonth() / 3) + 1} ${yy}`
     case 'months':
     case 'M':
-      return `${date.toLocaleDateString(undefined, { month: 'short' })} '${yy}`
+      return `${date.toLocaleDateString(interfaceLocale, { month: 'short' })} '${yy}`
     case 'weeks':
     case 'W':
       return `${date.getDate()}/${date.getMonth() + 1}/${yy}`
     case 'days':
     case 'D':
-      return date.toLocaleDateString(undefined, { weekday: 'short' })
+      return date.toLocaleDateString(interfaceLocale, { weekday: 'short' })
     case 'seconds':
     case 'S':
-      return date.toLocaleTimeString(undefined, {
+      return date.toLocaleTimeString(interfaceLocale, {
         minute: '2-digit',
         second: '2-digit',
       })
@@ -280,7 +280,7 @@ function LineChart({
           }
         >
           <div className="text-muted-foreground">
-            {new Date(hovered.time).toLocaleString()}
+            {new Date(hovered.time).toLocaleString(interfaceLocale)}
           </div>
           <div className="font-medium text-foreground tabular-nums">
             {hovered.value}

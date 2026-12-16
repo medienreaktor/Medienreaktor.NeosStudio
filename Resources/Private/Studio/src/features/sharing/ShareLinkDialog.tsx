@@ -29,7 +29,7 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { toast } from '@/components/ui/toast'
 import { copyText } from '@/lib/clipboard'
-import { translate as t } from '@/lib/i18n'
+import { interfaceLocale, translate as t } from '@/lib/i18n'
 
 function documentLabel(document: Node): string {
   return document.label || document.nodeAggregateId
@@ -247,10 +247,14 @@ export function ShareLinkDialog({
                     </span>
                     <span
                       className="shrink-0 type-small text-muted-foreground"
-                      title={new Date(link.expiresAt).toLocaleString()}
+                      title={new Date(link.expiresAt).toLocaleString(
+                        interfaceLocale,
+                      )}
                     >
                       {t('share.expires', 'expires {0}', [
-                        new Date(link.expiresAt).toLocaleDateString(),
+                        new Date(link.expiresAt).toLocaleDateString(
+                          interfaceLocale,
+                        ),
                       ])}
                     </span>
                     {link.shareUrl !== null ? (

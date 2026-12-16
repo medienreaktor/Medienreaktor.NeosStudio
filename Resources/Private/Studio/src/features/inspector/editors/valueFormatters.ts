@@ -25,6 +25,8 @@ export interface LabelledNode {
  * binds them to its query client and tests to fakes.
  */
 export interface ValueFormatServices {
+  /** The interface locale (BCP 47) dates are formatted in. */
+  locale: string
   /** An editor option as the editors read it: plain, or translated when an i18n id. */
   option: (options: Record<string, unknown>, name: string) => string | undefined
   /** A configured label (translated when an i18n id), or the humanized key. */
@@ -221,7 +223,7 @@ export function createValueFormatters(services: ValueFormatServices) {
       services.option(options, 'format') ??
       (typeof options.format === 'string' ? options.format : undefined) ??
       'd-m-Y'
-    return { label: phpFormat(date, format) }
+    return { label: phpFormat(date, format, services.locale) }
   }
 
   const range: ValueFormatter = (value, { options }) => {

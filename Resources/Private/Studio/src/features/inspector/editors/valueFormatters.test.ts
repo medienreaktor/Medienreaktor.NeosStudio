@@ -34,6 +34,7 @@ function setup(overrides: Partial<ValueFormatServices> = {}) {
     dataSources: [] as unknown[],
   }
   const services: ValueFormatServices = {
+    locale: 'en',
     option: (options, name) =>
       typeof options[name] === 'string' && options[name] !== ''
         ? (options[name] as string)
@@ -159,6 +160,21 @@ void describe('date time formatter', () => {
     assert.deepEqual(formatters.dateTime('2026-03-05T14:30:00', context()), {
       label: '05-03-2026',
     })
+  })
+
+  void it('names months and weekdays in the interface locale', () => {
+    const { formatters: german } = setup({ locale: 'de' })
+    assert.deepEqual(
+      german.dateTime('2026-03-05T14:30:00', context({ format: 'l, j. F Y' })),
+      { label: 'Donnerstag, 5. März 2026' },
+    )
+    assert.deepEqual(
+      formatters.dateTime(
+        '2026-03-05T14:30:00',
+        context({ format: 'l, j. F Y' }),
+      ),
+      { label: 'Thursday, 5. March 2026' },
+    )
   })
 
   void it('shows an invalid date as stored', () => {
