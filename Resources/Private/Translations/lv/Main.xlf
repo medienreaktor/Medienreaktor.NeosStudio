@@ -2226,13 +2226,21 @@
         <source>The page loaded without the Studio editing script - selecting and editing in the preview are unavailable on it.</source>
         <target xml:lang="lv">Lapa tika ielādēta bez Studio rediģēšanas skripta - atlasīšana un rediģēšana priekšskatījumā tajā nav pieejama.</target>
       </trans-unit>
-      <trans-unit id="preview.openInNewTab" xml:space="preserve">
-        <source>Open page in a new tab</source>
-        <target xml:lang="lv">Atvērt lapu jaunā cilnē</target>
+      <trans-unit id="preview.openPreview" xml:space="preserve">
+        <source>Open the preview in a new tab</source>
+        <target xml:lang="lv">Atvērt priekšskatījumu jaunā cilnē</target>
+      </trans-unit>
+      <trans-unit id="preview.openPublicPage" xml:space="preserve">
+        <source>Open the public page in a new tab</source>
+        <target xml:lang="lv">Atvērt publisko lapu jaunā cilnē</target>
       </trans-unit>
       <trans-unit id="preview.pageFrame" xml:space="preserve">
         <source>Page preview</source>
         <target xml:lang="lv">Lapas priekšskatījums</target>
+      </trans-unit>
+      <trans-unit id="preview.publicPageUnpublished" xml:space="preserve">
+        <source>Only published pages have a public URL</source>
+        <target xml:lang="lv">Publisks URL ir tikai publicētām lapām</target>
       </trans-unit>
       <trans-unit id="preview.reload" xml:space="preserve">
         <source>Reload preview</source>

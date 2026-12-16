@@ -2242,13 +2242,21 @@
         <source>The page loaded without the Studio editing script - selecting and editing in the preview are unavailable on it.</source>
         <target xml:lang="ru">Страница загружена без скрипта редактирования Studio — выбор и редактирование в предпросмотре для неё недоступны.</target>
       </trans-unit>
-      <trans-unit id="preview.openInNewTab" xml:space="preserve">
-        <source>Open page in a new tab</source>
-        <target xml:lang="ru">Открыть страницу в новой вкладке</target>
+      <trans-unit id="preview.openPreview" xml:space="preserve">
+        <source>Open the preview in a new tab</source>
+        <target xml:lang="ru">Открыть предпросмотр в новой вкладке</target>
+      </trans-unit>
+      <trans-unit id="preview.openPublicPage" xml:space="preserve">
+        <source>Open the public page in a new tab</source>
+        <target xml:lang="ru">Открыть публичную страницу в новой вкладке</target>
       </trans-unit>
       <trans-unit id="preview.pageFrame" xml:space="preserve">
         <source>Page preview</source>
         <target xml:lang="ru">Предпросмотр страницы</target>
+      </trans-unit>
+      <trans-unit id="preview.publicPageUnpublished" xml:space="preserve">
+        <source>Only published pages have a public URL</source>
+        <target xml:lang="ru">Публичный URL есть только у опубликованных страниц</target>
       </trans-unit>
       <trans-unit id="preview.reload" xml:space="preserve">
         <source>Reload preview</source>

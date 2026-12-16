@@ -2210,13 +2210,21 @@
         <source>The page loaded without the Studio editing script - selecting and editing in the preview are unavailable on it.</source>
         <target xml:lang="nl">De pagina is geladen zonder het bewerkingsscript van Studio - selecteren en bewerken in het voorbeeld zijn hier niet beschikbaar.</target>
       </trans-unit>
-      <trans-unit id="preview.openInNewTab" xml:space="preserve">
-        <source>Open page in a new tab</source>
-        <target xml:lang="nl">Pagina in een nieuw tabblad openen</target>
+      <trans-unit id="preview.openPreview" xml:space="preserve">
+        <source>Open the preview in a new tab</source>
+        <target xml:lang="nl">Voorbeeld in een nieuw tabblad openen</target>
+      </trans-unit>
+      <trans-unit id="preview.openPublicPage" xml:space="preserve">
+        <source>Open the public page in a new tab</source>
+        <target xml:lang="nl">Openbare pagina in een nieuw tabblad openen</target>
       </trans-unit>
       <trans-unit id="preview.pageFrame" xml:space="preserve">
         <source>Page preview</source>
         <target xml:lang="nl">Paginavoorbeeld</target>
+      </trans-unit>
+      <trans-unit id="preview.publicPageUnpublished" xml:space="preserve">
+        <source>Only published pages have a public URL</source>
+        <target xml:lang="nl">Alleen gepubliceerde pagina's hebben een openbare URL</target>
       </trans-unit>
       <trans-unit id="preview.reload" xml:space="preserve">
         <source>Reload preview</source>

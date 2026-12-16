@@ -31,8 +31,8 @@
   httpMethods: ['GET']
 
 -
-  # The topbar's "open in new tab": redirects a live document to its public
-  # url, anything else renders like the preview below.
+  # The topbar's "open public page": redirects a document of any workspace to
+  # its live, public url.
   name: 'Studio: open document under its public url'
   uriPattern: 'neos/studio/preview/live'
   defaults:

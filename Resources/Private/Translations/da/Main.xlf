@@ -2210,13 +2210,21 @@
         <source>The page loaded without the Studio editing script - selecting and editing in the preview are unavailable on it.</source>
         <target xml:lang="da">Siden blev indlæst uden Studios redigeringsscript - markering og redigering i forhåndsvisningen er ikke mulig på den.</target>
       </trans-unit>
-      <trans-unit id="preview.openInNewTab" xml:space="preserve">
-        <source>Open page in a new tab</source>
-        <target xml:lang="da">Åbn siden i en ny fane</target>
+      <trans-unit id="preview.openPreview" xml:space="preserve">
+        <source>Open the preview in a new tab</source>
+        <target xml:lang="da">Åbn forhåndsvisningen i en ny fane</target>
+      </trans-unit>
+      <trans-unit id="preview.openPublicPage" xml:space="preserve">
+        <source>Open the public page in a new tab</source>
+        <target xml:lang="da">Åbn den offentlige side i en ny fane</target>
       </trans-unit>
       <trans-unit id="preview.pageFrame" xml:space="preserve">
         <source>Page preview</source>
         <target xml:lang="da">Forhåndsvisning af siden</target>
+      </trans-unit>
+      <trans-unit id="preview.publicPageUnpublished" xml:space="preserve">
+        <source>Only published pages have a public URL</source>
+        <target xml:lang="da">Kun publicerede sider har en offentlig URL</target>
       </trans-unit>
       <trans-unit id="preview.reload" xml:space="preserve">
         <source>Reload preview</source>

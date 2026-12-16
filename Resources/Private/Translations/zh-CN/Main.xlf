@@ -2194,13 +2194,21 @@
         <source>The page loaded without the Studio editing script - selecting and editing in the preview are unavailable on it.</source>
         <target xml:lang="zh-CN">页面加载时未包含 Studio 编辑脚本——无法在预览中选择和编辑此页面。</target>
       </trans-unit>
-      <trans-unit id="preview.openInNewTab" xml:space="preserve">
-        <source>Open page in a new tab</source>
-        <target xml:lang="zh-CN">在新标签页中打开页面</target>
+      <trans-unit id="preview.openPreview" xml:space="preserve">
+        <source>Open the preview in a new tab</source>
+        <target xml:lang="zh-CN">在新标签页中打开预览</target>
+      </trans-unit>
+      <trans-unit id="preview.openPublicPage" xml:space="preserve">
+        <source>Open the public page in a new tab</source>
+        <target xml:lang="zh-CN">在新标签页中打开公开页面</target>
       </trans-unit>
       <trans-unit id="preview.pageFrame" xml:space="preserve">
         <source>Page preview</source>
         <target xml:lang="zh-CN">页面预览</target>
+      </trans-unit>
+      <trans-unit id="preview.publicPageUnpublished" xml:space="preserve">
+        <source>Only published pages have a public URL</source>
+        <target xml:lang="zh-CN">只有已发布的页面才有公开网址</target>
       </trans-unit>
       <trans-unit id="preview.reload" xml:space="preserve">
         <source>Reload preview</source>

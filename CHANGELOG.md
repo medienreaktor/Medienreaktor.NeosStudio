@@ -7,8 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **"Open the public page in a new tab"**, a new topbar button (globe), opens
+  the selected page under its public URL from every workspace, ready to be
+  copied and passed on. It redirects to the live URL and leaves the answer
+  to Neos: the tab shows what visitors get, the last published state of the
+  page or an error page, such as the 404 of a hidden page. For a page that
+  is not in live (never published, or not in this dimension yet) the button
+  is disabled, with the hint that only published pages have a public URL.
+
 ### Changed
 
+- **"Open the preview in a new tab"** (eye, formerly "Open page in a new tab")
+  always opens the Studio preview, in the live workspace too. Opening the
+  public URL is the new button's job; deciding between the two by workspace
+  sent editors to the preview whenever they worked in their own workspace.
+- `/neos/studio/preview/live` redirects to the live URL whatever the
+  workspace, and no longer takes `workspaceName` or falls back to the
+  preview.
 - Requires `medienreaktor/neos-api` ^2.0.8 (was ^2.0).
 
 ### Fixed

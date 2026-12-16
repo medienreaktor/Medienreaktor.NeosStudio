@@ -13,6 +13,7 @@ import type { HistoryLocation } from '@/features/history/location'
 import { ModalLauncher } from '@/features/modals/ModalLauncher'
 import { PreviewButton } from '@/features/preview/PreviewButton'
 import { PreviewToolbar } from '@/features/preview/PreviewPane'
+import { PublicPageButton } from '@/features/preview/PublicPageButton'
 import { ShareButton } from '@/features/sharing/ShareButton'
 import { SiteSwitcher } from '@/features/sites/SiteSwitcher'
 import { PublishReviewButton } from '@/features/workspaces/PublishReviewButton'
@@ -105,11 +106,12 @@ export function ShellHeader({
             onChange={onChangeDimension}
           />
         )}
-        {/* Preview + Share as one split button; gap-px splits the segments
-            with a hairline of header background. */}
+        {/* Public page + Preview + Share as one split button; gap-px splits
+            the segments with a hairline of header background. */}
         {document && (
           <div className="flex gap-px">
-            <PreviewButton document={document} className="rounded-r-none" />
+            <PublicPageButton document={document} className="rounded-r-none" />
+            <PreviewButton document={document} className="rounded-none" />
             <ShareButton document={document} className="rounded-l-none" />
           </div>
         )}

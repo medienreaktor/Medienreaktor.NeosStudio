@@ -73,21 +73,22 @@ class PreviewController extends ActionController
     protected $plugins;
 
     /**
-     * Opens a document of the live workspace under its public url - the one
-     * visitors see, ready to be copied or shared. Only live documents have such
-     * a url; everything else, and a live page that has none (hidden, or below a
-     * hidden page), falls back to the preview rendering of {@see showAction()}.
+     * Opens a document under its public url - the one visitors see, ready to
+     * be copied or shared - whichever workspace it is being edited in. The url
+     * is always the live one and is not checked further: whatever visitors get
+     * there, a 404 for a hidden page included, is what the editor should see.
+     * A document that was never published has no public url at all and
+     * answers 404 itself.
      */
     public function liveAction(
         string $contentRepositoryId,
-        string $workspaceName,
         string $dimensionSpacePoint,
         string $nodeAggregateId
-    ): ResponseInterface|string {
+    ): void {
         try {
             $nodeAddress = NodeAddresses::fromArray([
                 'contentRepositoryId' => $contentRepositoryId,
-                'workspaceName' => $workspaceName,
+                'workspaceName' => 'live',
                 'dimensionSpacePoint' => $dimensionSpacePoint,
                 'nodeAggregateId' => $nodeAggregateId,
             ]);
@@ -95,18 +96,12 @@ class PreviewController extends ActionController
             $this->throwStatus(400, 'The node address could not be parsed.');
         }
 
-        if ($nodeAddress->workspaceName->isLive()) {
-            try {
-                $uri = $this->nodeUriBuilderFactory->forActionRequest($this->request)->uriFor($nodeAddress);
-            } catch (\Neos\Flow\Mvc\Exception\NoMatchingRouteException) {
-                $uri = null;
-            }
-            if ($uri !== null) {
-                $this->redirectToUri($uri);
-            }
+        try {
+            $uri = $this->nodeUriBuilderFactory->forActionRequest($this->request)->uriFor($nodeAddress);
+        } catch (\Neos\Flow\Mvc\Exception\NoMatchingRouteException) {
+            $this->throwStatus(404, 'The page has no public URL: it has not been published yet.');
         }
-
-        return $this->showAction($contentRepositoryId, $workspaceName, $dimensionSpacePoint, $nodeAggregateId);
+        $this->redirectToUri($uri);
     }
 
     /**

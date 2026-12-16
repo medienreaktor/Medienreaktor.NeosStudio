@@ -2194,13 +2194,21 @@
         <source>The page loaded without the Studio editing script - selecting and editing in the preview are unavailable on it.</source>
         <target xml:lang="km">ទំព័របានផ្ទុកដោយគ្មានស្គ្រីបកែសម្រួលរបស់ Studio - មិនអាចជ្រើសរើស និងកែសម្រួលនៅក្នុងការមើលជាមុនលើទំព័រនេះបានទេ។</target>
       </trans-unit>
-      <trans-unit id="preview.openInNewTab" xml:space="preserve">
-        <source>Open page in a new tab</source>
-        <target xml:lang="km">បើកទំព័រក្នុងផ្ទាំងថ្មី</target>
+      <trans-unit id="preview.openPreview" xml:space="preserve">
+        <source>Open the preview in a new tab</source>
+        <target xml:lang="km">បើកការមើលជាមុនក្នុងផ្ទាំងថ្មី</target>
+      </trans-unit>
+      <trans-unit id="preview.openPublicPage" xml:space="preserve">
+        <source>Open the public page in a new tab</source>
+        <target xml:lang="km">បើកទំព័រសាធារណៈក្នុងផ្ទាំងថ្មី</target>
       </trans-unit>
       <trans-unit id="preview.pageFrame" xml:space="preserve">
         <source>Page preview</source>
         <target xml:lang="km">ការមើលទំព័រជាមុន</target>
+      </trans-unit>
+      <trans-unit id="preview.publicPageUnpublished" xml:space="preserve">
+        <source>Only published pages have a public URL</source>
+        <target xml:lang="km">មានតែទំព័រដែលបានផ្សព្វផ្សាយប៉ុណ្ណោះដែលមាន URL សាធារណៈ</target>
       </trans-unit>
       <trans-unit id="preview.reload" xml:space="preserve">
         <source>Reload preview</source>
