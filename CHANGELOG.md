@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The hour and minute fields of the date and time editor show both digits
+  again. They had a fixed width that the dropdown's padding and chevron
+  filled almost completely, so 14 o'clock showed as "1"; they now take the
+  width of their value.
+
 ## [2.13.0] - 2026-12-16
 
 ### Added

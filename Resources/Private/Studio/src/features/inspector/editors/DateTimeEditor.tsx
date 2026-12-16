@@ -316,7 +316,7 @@ function TimePicker({
           value={String(hours)}
           onValueChange={(next) => onChange(Number(next), minutes)}
         >
-          <SelectTrigger size="sm" className="w-15">
+          <SelectTrigger size="sm" className="w-auto tabular-nums">
             <SelectValue>{() => pad(hours)}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -332,7 +332,7 @@ function TimePicker({
           value={String(minutes)}
           onValueChange={(next) => onChange(hours, Number(next))}
         >
-          <SelectTrigger size="sm" className="w-15">
+          <SelectTrigger size="sm" className="w-auto tabular-nums">
             <SelectValue>{() => pad(minutes)}</SelectValue>
           </SelectTrigger>
           <SelectContent>
