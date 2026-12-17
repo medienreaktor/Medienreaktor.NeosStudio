@@ -45,9 +45,14 @@ export function visibleToAccount(
   )
 }
 
+/** How many hits a search lists by default. */
+export const DEFAULT_SEARCH_LIMIT = 50
+
 /**
  * Search-as-you-type over the descendants of a site node: the term debounced
- * by 300 ms, searched once it has minLength characters.
+ * by 300 ms, searched once it has minLength characters (0: the first `limit`
+ * nodes are listed before anything is typed). At most `limit` hits; `more`
+ * tells that further nodes match.
  *
  * It finds targets for the reference editors and the link dialog, so the
  * account's access roles do not narrow it: a role says where its holder may
@@ -60,7 +65,11 @@ export function useDocumentSearch(
   siteNode: NodeAddress | null,
   term: string,
   nodeTypes: string,
-  { minLength = 1, enabled = true }: { minLength?: number; enabled?: boolean },
+  {
+    minLength = 1,
+    enabled = true,
+    limit = DEFAULT_SEARCH_LIMIT,
+  }: { minLength?: number; enabled?: boolean; limit?: number },
 ) {
   const debouncedTerm = useDebouncedValue(term.trim(), 300)
 
@@ -70,12 +79,17 @@ export function useDocumentSearch(
     queryKey: neosKeys.nodes.descendants(siteNode, {
       nodeTypes,
       search: debouncedTerm,
+      limit,
     }),
-    queryFn: () => searchNodes(siteNode!, debouncedTerm, nodeTypes),
+    // One more than listed, to tell whether further nodes match.
+    queryFn: () => searchNodes(siteNode!, debouncedTerm, nodeTypes, limit + 1),
     enabled: active,
   })
+  const data = active ? (query.data ?? []) : []
   return {
-    hits: active ? (query.data ?? []) : [],
+    hits: data.slice(0, limit),
+    /** More nodes match than `hits` lists. */
+    more: data.length > limit,
     /** The term is searched for, or still waiting for its debounce. */
     loading:
       (active && query.isPending) ||

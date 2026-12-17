@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import {
   DOCUMENT_NODE_TYPE,
   fetchChildren,
@@ -32,6 +33,7 @@ export function DocumentTree({
   onMoved,
   onCreateNew,
   filterDocuments,
+  visible = true,
 }: {
   site: Site
   workspaceName: string
@@ -61,6 +63,13 @@ export function DocumentTree({
    * its parent's list resolves.
    */
   filterDocuments?: (nodes: Node[]) => Node[]
+  /**
+   * False while the tree is kept mounted but hidden (the search list shows
+   * instead). Showing it again scrolls the selected document into view - it
+   * may have been picked from the search, revealed while nothing could
+   * scroll.
+   */
+  visible?: boolean
 }) {
   // The site node in the shown subgraph; every other item's address is the
   // same subgraph with the item's aggregate id.
@@ -114,6 +123,7 @@ export function DocumentTree({
     onSelect,
     onMoved,
   })
+  useScrollToSelectionWhenShown(nodeTree.tree, visible)
 
   return (
     <>
@@ -140,4 +150,28 @@ export function DocumentTree({
       />
     </>
   )
+}
+
+/**
+ * Scrolls the selected row into view when a hidden tree is shown again,
+ * centred, so its parents are in sight above it. Waits a frame for the
+ * layout of the now visible list.
+ */
+function useScrollToSelectionWhenShown(
+  tree: ReturnType<typeof useNodeTree>['tree'],
+  visible: boolean,
+) {
+  const wasVisible = useRef(visible)
+  useEffect(() => {
+    const shown = visible && !wasVisible.current
+    wasVisible.current = visible
+    if (!shown) return
+    const frame = requestAnimationFrame(() => {
+      const selected = tree.getSelectedItems()[0]
+      selected?.scrollTo({ block: 'center' }).catch((e: unknown) => {
+        console.error('Scrolling the selected tree item into view failed', e)
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [visible, tree])
 }

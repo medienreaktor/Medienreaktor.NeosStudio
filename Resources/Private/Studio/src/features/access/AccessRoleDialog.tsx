@@ -32,6 +32,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { Placeholder } from '@/components/ui/placeholder'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
@@ -1057,12 +1058,12 @@ function MembersTab({
           'Who this role applies to. Roles are additive: someone in two roles may do what either allows.',
         )}
       </TabIntro>
-      <Input
+      <SearchInput
         value={search}
         onChange={(event) => setSearch(event.target.value)}
         placeholder={t('users.search', 'Search users…')}
         aria-label={t('users.search', 'Search users…')}
-        className="mb-3 max-w-75"
+        wrapperClassName="mb-3 max-w-75"
         autoComplete="off"
       />
       <div className="space-y-0.5">

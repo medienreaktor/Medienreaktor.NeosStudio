@@ -1026,13 +1026,9 @@
         <source>Not found - removed, or not readable: {0}</source>
         <target xml:lang="fr">Introuvable - supprimé ou non lisible : {0}</target>
       </trans-unit>
-      <trans-unit id="editor.reference.typeAtLeast" xml:space="preserve">
-        <source>Type at least {0} characters to search</source>
-        <target xml:lang="fr">Saisissez au moins {0} caractères pour rechercher</target>
-      </trans-unit>
-      <trans-unit id="editor.reference.typeAtLeastOne" xml:space="preserve">
-        <source>Type at least {0} character to search</source>
-        <target xml:lang="fr">Saisissez au moins {0} caractère pour rechercher</target>
+      <trans-unit id="editor.reference.moreMatches" xml:space="preserve">
+        <source>More entries match — type to narrow the list</source>
+        <target xml:lang="fr">D’autres entrées correspondent – tapez pour affiner la liste</target>
       </trans-unit>
       <trans-unit id="editor.reference.typeToSearch" xml:space="preserve">
         <source>Type to search</source>
@@ -2357,6 +2353,10 @@
       <trans-unit id="profile.unavailable" xml:space="preserve">
         <source>Your profile is currently unavailable.</source>
         <target xml:lang="fr">Votre profil est actuellement indisponible.</target>
+      </trans-unit>
+      <trans-unit id="search.clear" xml:space="preserve">
+        <source>Clear search</source>
+        <target xml:lang="fr">Effacer la recherche</target>
       </trans-unit>
       <trans-unit id="share.activeLinks" xml:space="preserve">
         <source>Your active links</source>

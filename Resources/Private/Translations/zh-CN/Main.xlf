@@ -994,13 +994,9 @@
         <source>Not found - removed, or not readable: {0}</source>
         <target xml:lang="zh-CN">未找到 - 已删除或无法读取：{0}</target>
       </trans-unit>
-      <trans-unit id="editor.reference.typeAtLeast" xml:space="preserve">
-        <source>Type at least {0} characters to search</source>
-        <target xml:lang="zh-CN">至少输入 {0} 个字符开始搜索</target>
-      </trans-unit>
-      <trans-unit id="editor.reference.typeAtLeastOne" xml:space="preserve">
-        <source>Type at least {0} character to search</source>
-        <target xml:lang="zh-CN">至少输入 {0} 个字符开始搜索</target>
+      <trans-unit id="editor.reference.moreMatches" xml:space="preserve">
+        <source>More entries match — type to narrow the list</source>
+        <target xml:lang="zh-CN">还有更多条目 – 输入以缩小列表范围</target>
       </trans-unit>
       <trans-unit id="editor.reference.typeToSearch" xml:space="preserve">
         <source>Type to search</source>
@@ -2325,6 +2321,10 @@
       <trans-unit id="profile.unavailable" xml:space="preserve">
         <source>Your profile is currently unavailable.</source>
         <target xml:lang="zh-CN">你的个人资料当前不可用。</target>
+      </trans-unit>
+      <trans-unit id="search.clear" xml:space="preserve">
+        <source>Clear search</source>
+        <target xml:lang="zh-CN">清除搜索</target>
       </trans-unit>
       <trans-unit id="share.activeLinks" xml:space="preserve">
         <source>Your active links</source>

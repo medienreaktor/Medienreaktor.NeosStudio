@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Every search field of the Studio's toolbars and pickers - documents,
+  Media Library, users, access roles, the insert dialog, the link dialog's
+  tabs and the reference editors - has a button that clears it. Clearing
+  the document search shows the tree again with the selected page scrolled
+  into view, its parents above it; the selection stays as it was.
+  `SearchInput` in the plugin API has the button too.
+- `limit`, an editor option of the reference editors and a prop of
+  `NodePicker` and `useNodeSearch`: how many entries the search lists at
+  most, 50 by default. When more match, the list ends with a note that
+  typing narrows it.
+
+### Changed
+
+- The reference editors and `NodePicker` list entries as soon as they open,
+  and typing narrows them. They used to show "Type at least 2 characters to
+  search" until two characters were typed - a field for a handful of
+  categories showed none of them.
+- A search in the pickers lists up to 50 entries instead of 20.
+
+### Removed
+
+- The `threshold` editor option and prop - the minimum number of
+  characters before a search. A `threshold` still configured, Neos' own
+  default of 2 included, is ignored.
+
 ## [2.14.2] - 2026-12-17
 
 ### Fixed

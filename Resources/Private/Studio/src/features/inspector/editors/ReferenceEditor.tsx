@@ -68,7 +68,7 @@ function ReferenceEditorBase({
       knownNodes={graphTargets}
       nodeAddress={nodeAddress}
       nodeTypes={nodeTypesFilter(options)}
-      threshold={options.threshold as number | undefined}
+      limit={options.limit as number | undefined}
       placeholder={plainEditorOption(options, 'placeholder')}
       dataSourceIdentifier={plainEditorOption(options, 'dataSourceIdentifier')}
       dataSourceAdditionalData={objectOption(

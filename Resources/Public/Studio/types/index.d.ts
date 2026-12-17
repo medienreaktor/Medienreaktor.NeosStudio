@@ -11140,10 +11140,17 @@ declare function PopoverContent({ className, side, align, sideOffset, ...props }
 }): React$1.JSX.Element;
 /**
  * The panel toolbars' search/filter field: an Input with a leading
- * magnifying-glass icon. Grows inside a flex row by default
- * (min-w-0 flex-1 on the wrapper).
+ * magnifying-glass icon and, while it holds text, a trailing button that
+ * clears it. Grows inside a flex row by default (min-w-0 flex-1 on the
+ * wrapper).
+ *
+ * Clearing goes through the field's own change event, as if the text had
+ * been deleted by hand, so a controlled field needs no extra handler: its
+ * onChange sees the empty value. The focus stays in the field. The
+ * browser's own clear control is hidden, Chrome and Safari draw one for
+ * type="search" and Firefox does not.
  */
-declare function SearchInput({ className, wrapperClassName, ...props }: React$1.ComponentProps<typeof Input> & {
+declare function SearchInput({ className, wrapperClassName, ref, ...props }: React$1.ComponentProps<typeof Input> & {
   wrapperClassName?: string;
 }): React$1.JSX.Element;
 /**
@@ -14380,7 +14387,12 @@ interface NodePickerProps {
    * by default.
    */
   nodeTypes?: string | readonly string[];
-  /** How many characters start a search; 2 by default. */
+  /** How many hits the search lists at most; 50 by default. */
+  limit?: number;
+  /**
+   * @deprecated Ignored: the picker lists nodes as soon as it opens, and
+   * typing narrows them. Use `limit` to cap the list.
+   */
   threshold?: number;
   /** The empty field's text, plain; "Type to search" by default. */
   placeholder?: string;
@@ -14432,7 +14444,12 @@ interface NodeSearchParams {
    * by default.
    */
   nodeTypes?: string | readonly string[];
-  /** How many characters start a search; 2 by default. */
+  /** How many hits to list at most; 50 by default. */
+  limit?: number;
+  /**
+   * @deprecated Ignored: the nodes are listed as soon as the search is
+   * enabled, and typing narrows them. Use `limit` to cap the list.
+   */
   threshold?: number;
   /**
    * Offer a data source's options instead of searching: their values are
@@ -14448,17 +14465,21 @@ interface NodeSearch {
   hits: NodeSearchHit[];
   /** A search is running, or waiting for its debounce. */
   loading: boolean;
-  /** Why nothing is searched yet ("Type at least 2 characters"), or null. */
+  /**
+   * A note to show below the hits, or null: that more nodes match than
+   * listed, and typing narrows them.
+   */
   hint: string | null;
   /** Every data source option, unfiltered - the labels of values that are no node. */
   dataSourceOptions: NodeSearchHit[];
 }
 /**
  * The search behind NodePicker and the reference editors: fulltext over the
- * active site's nodes in the subgraph of `nodeAddress`, with the old UI's
- * cadence (`threshold` characters, 300 ms debounce), each hit with its node
- * type's icon and its breadcrumb - or a data source's options, filtered by
- * label. Access roles do not narrow the hits (see useDocumentSearch).
+ * active site's nodes in the subgraph of `nodeAddress`. The first `limit`
+ * nodes are listed before anything is typed, and every keystroke narrows
+ * them after a 300 ms pause - each hit with its node type's icon and its
+ * breadcrumb. Or a data source's options, filtered by label. Access roles do
+ * not narrow the hits (see useDocumentSearch).
  */
 export declare function useNodeSearch(params: NodeSearchParams): NodeSearch;
 /**

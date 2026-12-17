@@ -1010,13 +1010,9 @@
         <source>Not found - removed, or not readable: {0}</source>
         <target xml:lang="da">Ikke fundet - fjernet eller ikke læsbar: {0}</target>
       </trans-unit>
-      <trans-unit id="editor.reference.typeAtLeast" xml:space="preserve">
-        <source>Type at least {0} characters to search</source>
-        <target xml:lang="da">Skriv mindst {0} tegn for at søge</target>
-      </trans-unit>
-      <trans-unit id="editor.reference.typeAtLeastOne" xml:space="preserve">
-        <source>Type at least {0} character to search</source>
-        <target xml:lang="da">Skriv mindst {0} tegn for at søge</target>
+      <trans-unit id="editor.reference.moreMatches" xml:space="preserve">
+        <source>More entries match — type to narrow the list</source>
+        <target xml:lang="da">Flere poster matcher – skriv for at indsnævre listen</target>
       </trans-unit>
       <trans-unit id="editor.reference.typeToSearch" xml:space="preserve">
         <source>Type to search</source>
@@ -2341,6 +2337,10 @@
       <trans-unit id="profile.unavailable" xml:space="preserve">
         <source>Your profile is currently unavailable.</source>
         <target xml:lang="da">Din profil er ikke tilgængelig i øjeblikket.</target>
+      </trans-unit>
+      <trans-unit id="search.clear" xml:space="preserve">
+        <source>Clear search</source>
+        <target xml:lang="da">Ryd søgning</target>
       </trans-unit>
       <trans-unit id="share.activeLinks" xml:space="preserve">
         <source>Your active links</source>

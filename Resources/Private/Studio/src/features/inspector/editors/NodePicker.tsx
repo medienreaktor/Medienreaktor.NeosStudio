@@ -43,7 +43,12 @@ export interface NodePickerProps {
    * by default.
    */
   nodeTypes?: string | readonly string[]
-  /** How many characters start a search; 2 by default. */
+  /** How many hits the search lists at most; 50 by default. */
+  limit?: number
+  /**
+   * @deprecated Ignored: the picker lists nodes as soon as it opens, and
+   * typing narrows them. Use `limit` to cap the list.
+   */
   threshold?: number
   /** The empty field's text, plain; "Type to search" by default. */
   placeholder?: string
@@ -83,7 +88,7 @@ export function NodePicker({
   multiple = false,
   nodeAddress,
   nodeTypes,
-  threshold,
+  limit,
   placeholder,
   dataSourceIdentifier,
   dataSourceAdditionalData,
@@ -125,7 +130,7 @@ export function NodePicker({
     searchTerm,
     nodeAddress,
     nodeTypes,
-    threshold,
+    limit,
     dataSourceIdentifier,
     dataSourceAdditionalData,
     dataSourceDisableCaching,

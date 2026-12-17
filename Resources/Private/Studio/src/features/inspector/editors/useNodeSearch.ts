@@ -8,6 +8,7 @@ import { useStudio } from '@/app/StudioContext'
 import { faClassName } from '@/components/ui/icon'
 import { toast } from '@/components/ui/toast'
 import {
+  DEFAULT_SEARCH_LIMIT,
   documentBreadcrumb,
   useDocumentSearch,
 } from '@/features/tree/documentSearch'
@@ -37,7 +38,12 @@ export interface NodeSearchParams {
    * by default.
    */
   nodeTypes?: string | readonly string[]
-  /** How many characters start a search; 2 by default. */
+  /** How many hits to list at most; 50 by default. */
+  limit?: number
+  /**
+   * @deprecated Ignored: the nodes are listed as soon as the search is
+   * enabled, and typing narrows them. Use `limit` to cap the list.
+   */
   threshold?: number
   /**
    * Offer a data source's options instead of searching: their values are
@@ -54,7 +60,10 @@ export interface NodeSearch {
   hits: NodeSearchHit[]
   /** A search is running, or waiting for its debounce. */
   loading: boolean
-  /** Why nothing is searched yet ("Type at least 2 characters"), or null. */
+  /**
+   * A note to show below the hits, or null: that more nodes match than
+   * listed, and typing narrows them.
+   */
   hint: string | null
   /** Every data source option, unfiltered - the labels of values that are no node. */
   dataSourceOptions: NodeSearchHit[]
@@ -62,10 +71,11 @@ export interface NodeSearch {
 
 /**
  * The search behind NodePicker and the reference editors: fulltext over the
- * active site's nodes in the subgraph of `nodeAddress`, with the old UI's
- * cadence (`threshold` characters, 300 ms debounce), each hit with its node
- * type's icon and its breadcrumb - or a data source's options, filtered by
- * label. Access roles do not narrow the hits (see useDocumentSearch).
+ * active site's nodes in the subgraph of `nodeAddress`. The first `limit`
+ * nodes are listed before anything is typed, and every keystroke narrows
+ * them after a 300 ms pause - each hit with its node type's icon and its
+ * breadcrumb. Or a data source's options, filtered by label. Access roles do
+ * not narrow the hits (see useDocumentSearch).
  */
 export function useNodeSearch(params: NodeSearchParams): NodeSearch {
   const { searchTerm, nodeAddress, enabled = true } = params
@@ -100,10 +110,10 @@ export function useNodeSearch(params: NodeSearchParams): NodeSearch {
       })
   }, [dataSource.error])
 
-  const threshold =
-    typeof params.threshold === 'number' && params.threshold >= 0
-      ? params.threshold
-      : 2
+  const limit =
+    typeof params.limit === 'number' && params.limit > 0
+      ? Math.floor(params.limit)
+      : DEFAULT_SEARCH_LIMIT
   const search = useDocumentSearch(
     editingSiteNode(
       site,
@@ -114,7 +124,8 @@ export function useNodeSearch(params: NodeSearchParams): NodeSearch {
     searchTerm,
     nodeTypesFilter({ nodeTypes: params.nodeTypes }),
     {
-      minLength: threshold,
+      minLength: 0,
+      limit,
       enabled: dataSourceIdentifier === null && enabled,
     },
   )
@@ -148,18 +159,11 @@ export function useNodeSearch(params: NodeSearchParams): NodeSearch {
     })),
     loading: search.loading,
     hint:
-      searchTerm.trim().length < threshold
-        ? threshold === 1
-          ? translate(
-              'editor.reference.typeAtLeastOne',
-              'Type at least {0} character to search',
-              [threshold],
-            )
-          : translate(
-              'editor.reference.typeAtLeast',
-              'Type at least {0} characters to search',
-              [threshold],
-            )
+      search.more && !search.loading
+        ? translate(
+            'editor.reference.moreMatches',
+            'More entries match — type to narrow the list',
+          )
         : null,
     dataSourceOptions: [],
   }

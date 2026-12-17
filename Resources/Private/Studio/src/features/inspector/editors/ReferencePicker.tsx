@@ -220,7 +220,7 @@ export function ReferencePicker({
           />
           <ComboboxInput
             placeholder={translate('editor.searchPlaceholder', 'Search…')}
-            className="h-7.5 pl-7.5"
+            className={cn('h-7.5 pl-7.5', searchTerm !== '' && 'pr-7.5')}
             onKeyDown={(event) => {
               // An empty input has no caret to move - the arrows walk the tree.
               const option = highlighted.current
@@ -234,6 +234,15 @@ export function ReferencePicker({
               }
             }}
           />
+          {searchTerm !== '' && (
+            <FieldIconButton
+              icon="fa-xmark"
+              label={translate('search.clear', 'Clear search')}
+              keepFocus
+              onClick={() => onSearchTermChange('')}
+              className="absolute top-1/2 right-1 size-5.5 -translate-y-1/2"
+            />
+          )}
         </div>
         <ComboboxStatus>
           {loading ? (
@@ -241,14 +250,10 @@ export function ReferencePicker({
               <i className="fas fa-spinner fa-spin type-icon-l" aria-hidden />
               {translate('editor.searching', 'Searching…')}
             </>
-          ) : options.length === 0 && hint !== null ? (
-            hint
           ) : null}
         </ComboboxStatus>
         <ComboboxEmpty>
-          {!loading && hint === null
-            ? translate('editor.noMatches', 'No matches')
-            : null}
+          {!loading ? translate('editor.noMatches', 'No matches') : null}
         </ComboboxEmpty>
         <ComboboxList className="mt-1">
           {(group: ReferenceOptionGroup) => (
@@ -301,6 +306,11 @@ export function ReferencePicker({
             </ComboboxGroup>
           )}
         </ComboboxList>
+        {hint !== null && options.length > 0 && (
+          <p className="px-2 pt-1 pb-1.5 type-small text-muted-foreground">
+            {hint}
+          </p>
+        )}
       </ComboboxContent>
     </Combobox>
   )

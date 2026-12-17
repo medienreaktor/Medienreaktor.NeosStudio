@@ -287,6 +287,7 @@ export const neosKeys = {
       query: {
         nodeTypes: string
         search?: string
+        limit?: number
         title?: string
         anchorProperty?: string
       },

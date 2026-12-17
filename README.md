@@ -448,10 +448,10 @@ Studio passes `reference` / `references` for exactly the entries of a node type'
           editor: 'Neos.Neos/Inspector/Editors/ReferencesEditor'
           editorOptions:
             nodeTypes: ['Acme.Site:Document.Page']
-            threshold: 2
+            limit: 50
 ```
 
-The stored value is the node aggregate id as a string (`"a3474e1d-…"`), or a list of them in the picked order (`["a3474e1d-…", "5e2c…"]`). Both editors keep what a graph reference has in the editor: search over the site in the edited node's workspace and dimensions, `nodeTypes`, `threshold`, `placeholder`, `dataSourceIdentifier`, hits not narrowed by the account's access roles, node type icons, breadcrumbs, go to page, and drag reordering in the multi variant. Stored ids are resolved with `resolveNodes`, one request per subgraph for all editors on screen.
+The stored value is the node aggregate id as a string (`"a3474e1d-…"`), or a list of them in the picked order (`["a3474e1d-…", "5e2c…"]`). Both editors keep what a graph reference has in the editor: search over the site in the edited node's workspace and dimensions, `nodeTypes`, `limit`, `placeholder`, `dataSourceIdentifier`, hits not narrowed by the account's access roles, node type icons, breadcrumbs, go to page, and drag reordering in the multi variant. Stored ids are resolved with `resolveNodes`, one request per subgraph for all editors on screen.
 
 Nothing in the content repository keeps such an id valid. An id that no longer resolves - the page was removed, or the account may not read it - shows as **Missing** in the field, with the id in its tooltip; it stays stored until it is removed or replaced, and an edit of another entry keeps it. A target that is hidden, or inside a hidden page, shows **Hidden**: it doesn't render in live. `formatValue` labels the ids and marks unresolved ones `missing`.
 
@@ -515,13 +515,13 @@ function FeaturedPages({ nodeAddress }) {
 | `multiple` | Pick several, listed as sortable rows above the search. One by default. |
 | `nodeAddress` | A node in the subgraph (workspace and dimensions) to search and to resolve `value` in, usually the edited node. Without one: the active workspace and the selected document's dimensions. The site searched is the active one. |
 | `nodeTypes` | A node type or a list, or a comma-separated string in Neos' NodeTypeCriteria syntax (`!` excludes). Documents by default. |
-| `threshold` | How many characters start a search, 2 by default. |
+| `limit` | How many entries the search lists at most, 50 by default. The picker lists them as soon as it opens, and typing narrows them; when more match, the list says so. `threshold`, the minimum number of characters before a search, is ignored. |
 | `placeholder` | The empty field's text, plain (translate it yourself). "Type to search" by default. |
 | `dataSourceIdentifier`, `dataSourceAdditionalData`, `dataSourceDisableCaching` | Offer a data source's options instead of searching; their values are node aggregate ids. |
 | `disabled` | Shows the selection without changing it. |
 | `id` | The id of the search trigger, for a label's `htmlFor`. |
 
-`useNodeSearch({ searchTerm, nodeAddress, nodeTypes, threshold, dataSourceIdentifier, enabled })` is the search alone, for a picker of your own: it returns `{ hits, loading, hint, dataSourceOptions }`, each hit with `id`, `label`, `iconClass` and the breadcrumb as `secondary`. To show stored ids without a picker, use `resolveNodes` or `useFormattedValues` (below).
+`useNodeSearch({ searchTerm, nodeAddress, nodeTypes, limit, dataSourceIdentifier, enabled })` is the search alone, for a picker of your own: it returns `{ hits, loading, hint, dataSourceOptions }`, each hit with `id`, `label`, `iconClass` and the breadcrumb as `secondary`. It searches with an empty term too, listing the first `limit` nodes; `hint` is the note to show below the hits when more match, or `null`. To show stored ids without a picker, use `resolveNodes` or `useFormattedValues` (below).
 
 ### Showing values like their editors
 

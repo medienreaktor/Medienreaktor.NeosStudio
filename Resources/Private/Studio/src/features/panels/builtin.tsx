@@ -193,6 +193,7 @@ function DocumentsPanel() {
             lastEdit={lastEdit}
             onSelect={openDocument}
             onMoved={nodesEdited}
+            visible={!filtering}
             // Branches an access role refuses outright leave the tree; pages
             // merely outside a role stay, dimmed and locked by the access
             // decorator - they are often the path to a branch it does grant.
