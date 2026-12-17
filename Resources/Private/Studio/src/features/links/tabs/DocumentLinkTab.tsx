@@ -137,13 +137,7 @@ export function DocumentLinkTab({
 
   const [search, setSearch] = useState('')
   const searching = search.trim() !== ''
-  const hits = useDocumentSearch(
-    siteNode,
-    site?.nodeName ?? '',
-    search,
-    filter,
-    {},
-  )
+  const hits = useDocumentSearch(siteNode, search, filter, {})
 
   const tree = useTree<TreeItemData>({
     rootItemId: ROOT_ID,

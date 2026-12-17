@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The reference editors, `NodePicker` and the link dialog's document search
+  find nodes outside the branches an account's access role grants. A role
+  limited to one branch hid every other node from these pickers, so its
+  holder could not assign a category kept elsewhere in the tree to a page
+  they may edit. The document tree and its search still hide those
+  branches.
+
 ## [2.14.1] - 2026-12-16
 
 ### Fixed

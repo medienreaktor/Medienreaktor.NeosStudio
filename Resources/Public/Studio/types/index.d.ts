@@ -14456,9 +14456,9 @@ interface NodeSearch {
 /**
  * The search behind NodePicker and the reference editors: fulltext over the
  * active site's nodes in the subgraph of `nodeAddress`, with the old UI's
- * cadence (`threshold` characters, 300 ms debounce), hits in branches the
- * account's access roles hide left out, each with its node type's icon and
- * its breadcrumb - or a data source's options, filtered by label.
+ * cadence (`threshold` characters, 300 ms debounce), each hit with its node
+ * type's icon and its breadcrumb - or a data source's options, filtered by
+ * label. Access roles do not narrow the hits (see useDocumentSearch).
  */
 export declare function useNodeSearch(params: NodeSearchParams): NodeSearch;
 /**

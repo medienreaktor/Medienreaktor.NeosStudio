@@ -5,7 +5,6 @@ import { neosKeys } from '@/api/neos/keys'
 import type { Node, NodeAddress } from '@/api/neos/schema'
 import type { EffectiveAccess } from '@/api/studio/schema'
 import { nodeAccessState } from '@/features/access/rules'
-import { useAccess } from '@/features/access/useAccess'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 
 /**
@@ -48,17 +47,21 @@ export function visibleToAccount(
 
 /**
  * Search-as-you-type over the descendants of a site node: the term debounced
- * by 300 ms, searched once it has minLength characters, hits the account may
- * not see left out.
+ * by 300 ms, searched once it has minLength characters.
+ *
+ * It finds targets for the reference editors and the link dialog, so the
+ * account's access roles do not narrow it: a role says where its holder may
+ * edit, and referencing or linking a node outside that area edits only the
+ * node holding the reference - a category of the press section stays
+ * pickable for someone who may edit just one branch. Hiding branches is for
+ * the document tree and its search (see visibleToAccount).
  */
 export function useDocumentSearch(
   siteNode: NodeAddress | null,
-  siteNodeName: string,
   term: string,
   nodeTypes: string,
   { minLength = 1, enabled = true }: { minLength?: number; enabled?: boolean },
 ) {
-  const access = useAccess()
   const debouncedTerm = useDebouncedValue(term.trim(), 300)
 
   const active =
@@ -71,13 +74,8 @@ export function useDocumentSearch(
     queryFn: () => searchNodes(siteNode!, debouncedTerm, nodeTypes),
     enabled: active,
   })
-  const hits = active
-    ? (query.data ?? []).filter((node) =>
-        visibleToAccount(node, access, siteNodeName),
-      )
-    : []
   return {
-    hits,
+    hits: active ? (query.data ?? []) : [],
     /** The term is searched for, or still waiting for its debounce. */
     loading:
       (active && query.isPending) ||

@@ -69,7 +69,7 @@ What Sandstorm.NeosAcl offered on earlier Neos versions, rebuilt for Neos 9. Acc
 - **Defaults**: a new role restricts nothing. Users without a role are not restricted. Administrators are never restricted.
 - **Several roles**: a user may do what any one of their roles allows. Every operation has to be allowed by a single role; roles are not combined.
 - **In the UI**: pages outside the roles open read-only, with a note on who can extend the role. Actions that aren't allowed are disabled. The document tree shows only the granted branches, plus their ancestors (dimmed) as the way there. If a role change removes the workspace someone is working in, Studio moves them to one they may use.
-- **Enforcement**: writes are checked in the Content Repository itself, so the roles also apply to direct API requests. If a check fails with an error, the write is denied. Reading is restricted per workspace. Pages outside the granted branches are hidden in the UI, but the API does not yet filter them out of node listings and search.
+- **Enforcement**: writes are checked in the Content Repository itself, so the roles also apply to direct API requests. If a check fails with an error, the write is denied. Reading is restricted per workspace. Pages outside the granted branches are hidden in the document tree and its search, but the API does not yet filter them out of node listings and search. The reference editors, `NodePicker` and the link dialog still find nodes outside the granted branches: referencing or linking one edits only the node that holds the reference, which the role does check.
 - **On the command line**: `./flow accessrole:*` manages roles where there is no browser, and moves a whole setup between installations, see [Access roles on the command line](#access-roles-on-the-command-line).
 
 ### Users and settings
@@ -451,7 +451,7 @@ Studio passes `reference` / `references` for exactly the entries of a node type'
             threshold: 2
 ```
 
-The stored value is the node aggregate id as a string (`"a3474e1d-…"`), or a list of them in the picked order (`["a3474e1d-…", "5e2c…"]`). Both editors keep what a graph reference has in the editor: search over the site in the edited node's workspace and dimensions, `nodeTypes`, `threshold`, `placeholder`, `dataSourceIdentifier`, hits filtered by the account's access roles, node type icons, breadcrumbs, go to page, and drag reordering in the multi variant. Stored ids are resolved with `resolveNodes`, one request per subgraph for all editors on screen.
+The stored value is the node aggregate id as a string (`"a3474e1d-…"`), or a list of them in the picked order (`["a3474e1d-…", "5e2c…"]`). Both editors keep what a graph reference has in the editor: search over the site in the edited node's workspace and dimensions, `nodeTypes`, `threshold`, `placeholder`, `dataSourceIdentifier`, hits not narrowed by the account's access roles, node type icons, breadcrumbs, go to page, and drag reordering in the multi variant. Stored ids are resolved with `resolveNodes`, one request per subgraph for all editors on screen.
 
 Nothing in the content repository keeps such an id valid. An id that no longer resolves - the page was removed, or the account may not read it - shows as **Missing** in the field, with the id in its tooltip; it stays stored until it is removed or replaced, and an edit of another entry keeps it. A target that is hidden, or inside a hidden page, shows **Hidden**: it doesn't render in live. `formatValue` labels the ids and marks unresolved ones `missing`.
 
@@ -493,7 +493,7 @@ For a single id in a `string` property: `${q(site).find('#' + q(node).property('
 
 ### Picking nodes in your own UI
 
-`NodePicker` is the field the reference editors are built on, for a plugin's dialog, link type tab or settings section: the same search, access filtering, icons, breadcrumbs and missing / hidden marks. It is controlled: it shows `value` and reports every pick, removal and reorder through `onChange`.
+`NodePicker` is the field the reference editors are built on, for a plugin's dialog, link type tab or settings section: the same search (not narrowed by access roles), icons, breadcrumbs and missing / hidden marks. It is controlled: it shows `value` and reports every pick, removal and reorder through `onChange`.
 
 ```tsx
 import { Field, NodePicker, translate } from '@medienreaktor/neos-studio'
