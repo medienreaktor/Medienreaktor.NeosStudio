@@ -28,6 +28,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   categories showed none of them.
 - A search in the pickers lists up to 50 entries instead of 20.
 
+### Fixed
+
+- Replaying the content graph (`subscription:replayall`, or
+  `subscription:replay contentGraph`) leaves tasks, their comments and
+  notifications alone. The task lifecycle handled every publish and removal
+  of the history again: it closed tasks and notified about old publishes,
+  and deleted the task and comments of a workspace that had been removed
+  once and exists again under the same name. It now reacts only to new
+  events ([#13](https://github.com/medienreaktor/Medienreaktor.NeosStudio/issues/13)).
+
 ### Removed
 
 - The `threshold` editor option and prop - the minimum number of

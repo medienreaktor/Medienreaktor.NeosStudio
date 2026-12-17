@@ -32,6 +32,12 @@ use Neos\Neos\Domain\Service\WorkspaceService;
  * the projection's transaction); all side effects run in onAfterCatchUp,
  * after the transaction committed - a rolled-back catch-up must not have
  * sent notifications.
+ *
+ * Only an ACTIVE subscription's catch-up counts. A replay (BOOTING) feeds
+ * the whole history again, and its publishes and removals already took
+ * effect when they first happened - reacting again would close tasks
+ * reopened since, notify about old publishes, and delete the task and
+ * comments of a workspace that has been recreated under the same name.
  */
 final class TaskWorkspaceLifecycleHook implements CatchUpHookInterface
 {
@@ -39,6 +45,9 @@ final class TaskWorkspaceLifecycleHook implements CatchUpHookInterface
      * @var array<int, array{event: WorkspaceWasPublished|WorkspaceWasRemoved, initiatingUserId: string|null}>
      */
     private array $pendingEvents = [];
+
+    /** Whether the running catch-up is the live one, not a replay. */
+    private bool $active = false;
 
     public function __construct(
         private readonly ContentRepositoryId $contentRepositoryId,
@@ -51,6 +60,8 @@ final class TaskWorkspaceLifecycleHook implements CatchUpHookInterface
 
     public function onBeforeCatchUp(SubscriptionStatus $subscriptionStatus): void
     {
+        $this->active = $subscriptionStatus === SubscriptionStatus::ACTIVE;
+        $this->pendingEvents = [];
     }
 
     public function onBeforeEvent(EventInterface $eventInstance, EventEnvelope $eventEnvelope): void
@@ -59,6 +70,9 @@ final class TaskWorkspaceLifecycleHook implements CatchUpHookInterface
 
     public function onAfterEvent(EventInterface $eventInstance, EventEnvelope $eventEnvelope): void
     {
+        if (!$this->active) {
+            return;
+        }
         if (!$eventInstance instanceof WorkspaceWasPublished && !$eventInstance instanceof WorkspaceWasRemoved) {
             return;
         }
