@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   variant of its own inside a section that falls back is editable directly.
   A value that is neither is an error.
 
+### Fixed
+
+- The backend modules menu button next to the logo shows the classic Neos
+  UI's burger at its size - three 3px bars 3px apart, 22px wide - instead of
+  the much smaller `fa-bars` glyph.
+
 ## [2.15.0] - 2026-12-17
 
 ### Added

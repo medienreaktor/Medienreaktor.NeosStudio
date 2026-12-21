@@ -33,7 +33,13 @@ export function LegacyModulesMenu() {
         title={t('app.legacyModules', 'Backend modules')}
         className="flex size-8.5 type-default mt-1.5 -ml-2 mr-2 shrink-0 cursor-pointer items-center justify-center rounded-md text-foreground select-none hover:bg-transparent hover:text-primary-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
       >
-        <i className="fas fa-bars" aria-hidden />
+        {/* The classic Neos UI's burger, at its size: three 3px bars 3px
+            apart, 22px wide - drawn, not the much smaller fa-bars glyph. */}
+        <svg width="22" height="15" viewBox="0 0 22 15" aria-hidden>
+          <rect width="22" height="3" fill="currentColor" />
+          <rect y="6" width="22" height="3" fill="currentColor" />
+          <rect y="12" width="22" height="3" fill="currentColor" />
+        </svg>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-52.5">
         {modules.map((module, index) => (
