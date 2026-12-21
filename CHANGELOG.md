@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Medienreaktor.NeosStudio.variantCreation`, how content that falls back
+  from another dimension ("shines through", e.g. English content on a page
+  viewed in Portuguese) gets a variant of its own. `explicit`, the default,
+  keeps today's behaviour: the preview stripes and dims such content, keeps
+  it read-only and offers a "Create variant" button. `onEdit` edits it like
+  any other content, as in the classic Neos UI: inline editors and the image
+  picker work on it, and the first edit creates the variant of the edited
+  node only - the elements around it keep falling back, so text with a
+  variant of its own inside a section that falls back is editable directly.
+  A value that is neither is an error.
+
 ## [2.15.0] - 2026-12-17
 
 ### Added

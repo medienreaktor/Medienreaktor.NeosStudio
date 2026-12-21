@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Medienreaktor\NeosStudio\Controller;
 
+use Medienreaktor\NeosStudio\Domain\Model\VariantCreation;
 use Medienreaktor\NeosStudio\Service\PluginBundles;
 use Neos\Api\Security\PrivilegeScopes;
 use Neos\Flow\Annotations as Flow;
@@ -95,6 +96,13 @@ class StudioController extends ActionController
     protected ?bool $publishCelebration = null;
 
     /**
+     * How fallback content gets its variant (see VariantCreation). Null when
+     * the configuration is absent, which keeps it explicit.
+     */
+    #[Flow\InjectConfiguration(path: 'variantCreation')]
+    protected ?string $variantCreation = null;
+
+    /**
      * The property holding a content node's anchor (its #fragment) and the
      * one holding its label, for the link dialog's anchor picker. Null when
      * the configuration is absent, which keeps the defaults.
@@ -162,6 +170,9 @@ class StudioController extends ActionController
             // confetti burst; the publishCelebration setting, off for the whole
             // installation when an operator sets it to false.
             'publishCelebration' => $this->publishCelebration !== false,
+            // How content falling back from another dimension gets its
+            // variant: explicitly, or on the first edit (variantCreation).
+            'variantCreation' => VariantCreation::fromSetting($this->variantCreation)->value,
             // The properties the link dialog's anchor picker reads (see
             // the links.anchors setting).
             'linkAnchors' => $this->linkAnchors(),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Medienreaktor\NeosStudio\Eel;
 
+use Medienreaktor\NeosStudio\Domain\Model\VariantCreation;
 use Neos\ContentRepository\Core\Feature\SubtreeTagging\Dto\SubtreeTag;
 use Neos\ContentRepository\Core\NodeType\NodeType;
 use Neos\ContentRepository\Core\Projection\ContentGraph\Filter\FindAncestorNodesFilter;
@@ -40,6 +41,9 @@ class StudioHelper implements ProtectedContextAwareInterface
 
     #[Flow\Inject]
     protected PersistenceManagerInterface $persistenceManager;
+
+    #[Flow\InjectConfiguration(path: 'variantCreation', package: 'Medienreaktor.NeosStudio')]
+    protected ?string $variantCreation = null;
 
     /**
      * The concrete/interface Media classes an image-typed property may declare.
@@ -152,12 +156,24 @@ class StudioHelper implements ProtectedContextAwareInterface
     /**
      * Whether the node is only visible through dimension fallback ("shines
      * through"): the dimension it is viewed in differs from its origin
-     * dimension space point. Rendered into the wrapping markup so the guest
-     * can pattern/dim the element and offer explicit variant creation.
+     * dimension space point.
      */
     public function isShineThrough(Node $node): bool
     {
         return $node->dimensionSpacePoint->coordinates !== $node->originDimensionSpacePoint->coordinates;
+    }
+
+    /**
+     * Whether the preview marks the node as shining through: only when
+     * variants are created explicitly (the variantCreation setting). Rendered
+     * into the wrapping markup so the guest patterns/dims the element, keeps
+     * it read-only and offers its "Create variant" button; unmarked, the
+     * guest edits it like any other node and the first edit varies it.
+     */
+    public function marksShineThrough(Node $node): bool
+    {
+        return VariantCreation::fromSetting($this->variantCreation) === VariantCreation::EXPLICIT
+            && $this->isShineThrough($node);
     }
 
     /**

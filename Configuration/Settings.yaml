@@ -32,6 +32,16 @@ Medienreaktor:
     # it either way.
     publishCelebration: true
 
+    # How content that falls back from another dimension ("shines through",
+    # e.g. English content on a page viewed in German) gets a variant of its
+    # own in the viewed dimension:
+    # - explicit: the preview stripes and dims it and keeps it read-only; the
+    #   editor creates the variant with its "Create variant" button, which
+    #   varies the page and the containers above the element along with it.
+    # - onEdit: it is edited like any other content, as in the classic Neos
+    #   UI - the first edit creates the variant of the edited node only.
+    variantCreation: explicit
+
     # The optional realtime sidecar: a Hocuspocus WebSocket server (see "The
     # realtime sidecar" in the README) that carries presence and signals
     # workspace changes with sub-second latency - it watches each workspace's

@@ -42,6 +42,14 @@ export interface StudioConfig {
    */
   publishCelebration: boolean
   /**
+   * How content falling back from another dimension gets a variant of its own
+   * (the Medienreaktor.NeosStudio.variantCreation setting): explicit - the
+   * preview's "Create variant" button, varying the shine-through ancestors
+   * along with it - or onEdit, the first edit varying the edited node only,
+   * as in the classic Neos UI.
+   */
+  variantCreation: 'explicit' | 'onEdit'
+  /**
    * What the link dialog's anchor picker reads (the links.anchors setting):
    * the property holding a content node's anchor and the one holding its
    * label - an empty label property falls back to the node's label.
@@ -94,6 +102,7 @@ const fallback: StudioConfig = {
   availableLanguages: [{ value: 'en', label: 'English' }],
   uiMode: 'dark',
   publishCelebration: true,
+  variantCreation: 'explicit',
   linkAnchors: { property: 'sectionId', labelProperty: 'anchorName' },
   xliffEndpoint: '/neos/xliff.json',
   xliffVersion: null,

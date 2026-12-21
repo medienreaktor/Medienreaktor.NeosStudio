@@ -15,6 +15,7 @@ import {
   nodeTypeConfiguration,
 } from '@/api/neos/schema'
 import { emitStudioEvent } from '@/app/events'
+import { config } from '@/config'
 import { queryClient } from '@/app/queryClient'
 import {
   type HistoryEntry,
@@ -70,19 +71,31 @@ async function validateEdit(
 }
 
 /**
- * Materializes a shine-through node in its viewed dimension, outermost-first:
- * wrapping nodes must exist in the dimension before the nodes inside them, so
- * every shine-through regular ancestor (the document, then containers - their
- * tethered collections vary along automatically) is varied top-down before
- * the node itself. Neos.Api only varies the ancestors missing in the
- * dimension, not the ones shining through, hence the walk here. A tethered
- * node with nothing else shining through is varied as it is - the server
- * varies its nearest non-tethered ancestor with it. Resolves with whether
- * anything was varied - false when the node already originates in the viewed
- * dimension.
+ * Materializes a shine-through node in its viewed dimension.
+ *
+ * With variantCreation onEdit, as in the classic Neos UI, only the node is
+ * varied: its ancestors keep shining through - a node may have a variant of
+ * its own under a parent that only falls back to the dimension. The server
+ * varies a tethered node with its nearest non-tethered ancestor, and the
+ * ancestors missing in the dimension altogether, itself.
+ *
+ * With variantCreation explicit it goes outermost-first: every shine-through
+ * regular ancestor (the document, then containers - their tethered
+ * collections vary along automatically) is varied top-down before the node
+ * itself. Neos.Api only varies the ancestors missing in the dimension, not the
+ * ones shining through, hence the walk here. A tethered node with nothing else
+ * shining through is varied as it is - the server varies its nearest
+ * non-tethered ancestor with it.
+ *
+ * Resolves with whether anything was varied - false when the node already
+ * originates in the viewed dimension.
  */
 async function varyShineThrough(node: Node): Promise<boolean> {
   if (!node.isShineThrough) return false
+  if (config.variantCreation === 'onEdit') {
+    await createNodeVariant(node, node.dimensionSpacePoint)
+    return true
+  }
   const chain = [...(await fetchAncestors(node))].reverse()
   chain.push(node)
   const regular = chain.filter(

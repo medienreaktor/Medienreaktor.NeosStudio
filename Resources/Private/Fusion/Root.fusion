@@ -18,10 +18,12 @@ prototype(Neos.Neos:ContentElementWrapping) {
     data-__neos-studio-hidden = 'true'
     data-__neos-studio-hidden.@if.isHidden = ${MedienreaktorStudio.isHidden(node)}
     # Shine-through nodes exist here only via dimension fallback (their origin
-    # dimension differs from the viewed one) - the guest renders them dimmed
-    # under a diagonal pattern and offers explicit variant creation on hover.
+    # dimension differs from the viewed one). With variantCreation: explicit
+    # the guest renders them dimmed under a diagonal pattern, read-only, and
+    # offers explicit variant creation on hover; with onEdit they are not
+    # marked and are edited like any other node.
     data-__neos-studio-shine-through = 'true'
-    data-__neos-studio-shine-through.@if.isShineThrough = ${MedienreaktorStudio.isShineThrough(node)}
+    data-__neos-studio-shine-through.@if.isShineThrough = ${MedienreaktorStudio.marksShineThrough(node)}
     data-__neos-studio-collection = 'true'
     data-__neos-studio-collection.@if.isCollection = ${q(node).is('[instanceof Neos.Neos:ContentCollection]')}
     # Which content node types may be created inside this collection - the
